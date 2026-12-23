@@ -2,7 +2,7 @@
 
 Read on FM 27.2.0 (Game Pass 0.9.2667.0, Windows), 2026-12-15, with a save loaded from the documents folder, and on
 FM 27.2.1 (Game Pass 0.9.2701.0), 2026-12-23, while saves were loaded from the computer and from the cloud, a game was
-saved under another name and new ones were begun.
+saved under other names in both, and new ones were begun.
 
 ## Why
 
@@ -65,7 +65,7 @@ path there is not always the loaded save's. On 0.9.2701.0:
 | a save from the computer | its own, and that of the Steam edition's last save | its own |
 | the Load Game list open | those of the saves listed as well, held by nobody | the loaded save's |
 | another save loaded, or the game saved under another name | the new one's at once, in the account's settings | the new one's at once |
-| a save from the cloud | the account's settings hold its name alone; the path of the copy the game read it from, `.../AppData/Local/Sports Interactive/Football Manager 27/Temporary/<name>.fm`, which stays there after another save is loaded | its own |
+| a save in the cloud | the account's settings hold its name alone; the path of the copy the game writes when it saves there and reads the save from, `.../AppData/Local/Sports Interactive/Football Manager 27/Temporary/<name>.fm`, which stays there after another save is loaded | its own |
 | a new game, not saved yet | that of the save before it, in the account's settings | none |
 
 ## What the game calls the loaded save
@@ -79,7 +79,9 @@ it (`game_plugin.dll+0x544DC50` on 0.9.2701.0, 0x50 after the second static of `
            0 while a new game has not been saved
 ```
 
-The name and the file's are the same: the game does not let characters that no file's name can hold be typed.
+The name and the file's are the same: the game does not let characters that no file's name can hold be typed. While the
+game writes a save under another name, some seconds for one of 200 MB, the name is already the new one and the path is
+not there yet.
 
 ## How the editor finds it
 
@@ -110,10 +112,8 @@ loading one and then the other, the editor asks.
 
 ## Not known yet
 
-- The save system on Steam on Windows. The statics around it are as far apart there as on Game Pass, and where it is
-  not found, or is laid out otherwise, the editor goes by the paths alone.
-- A new game saved to the cloud for the first time: whether the path of a copy is in memory before the save has been
-  loaded from there. Where it is not, the editor asks.
+The save system on Steam on Windows. The statics around it are as far apart there as on Game Pass, and where it is not
+found, or is laid out otherwise, the editor goes by the paths alone.
 
 ## macOS
 
