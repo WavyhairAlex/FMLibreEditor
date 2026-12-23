@@ -233,17 +233,17 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
               </thead>
 
               <tbody>
-                <Heading title={text.scoutView} span={columns.length + 1} />
-                <Row label={text.rows.fit}>
+                <CompareHeading title={text.scoutView} span={columns.length + 1} />
+                <CompareRow label={text.rows.fit}>
                   {columns.map((column) => (
-                    <Cell key={column.player.uid} best={bestOf(columns, (c) => c.fitting?.fit, column)}>
+                    <CompareCell key={column.player.uid} best={bestOf(columns, (c) => c.fitting?.fit, column)}>
                       {column.fitting ? <FitBar fit={column.fitting.fit} /> : missing}
-                    </Cell>
+                    </CompareCell>
                   ))}
-                </Row>
-                <Row label={text.rows.position(positionLabel(position))}>
+                </CompareRow>
+                <CompareRow label={text.rows.position(positionLabel(position))}>
                   {columns.map((column) => (
-                    <Cell key={column.player.uid}>
+                    <CompareCell key={column.player.uid}>
                       {column.fitting ? (
                         <span>
                           {familiarity(column.fitting.positionRating)}{" "}
@@ -252,9 +252,9 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
                       ) : (
                         missing
                       )}
-                    </Cell>
+                    </CompareCell>
                   ))}
-                </Row>
+                </CompareRow>
                 {(["inPossession", "outOfPossession"] as const).map((phase) => {
                   const role = phase === "inPossession" ? ipRole : oopRole;
                   if (!role) {
@@ -266,22 +266,22 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
                   });
                   const best = bestColumns(ratings.map((r) => (r === null ? undefined : Math.round(r * 10))));
                   return (
-                    <Row key={phase} label={text.rows.roleRating(roleName(role.key))}>
+                    <CompareRow key={phase} label={text.rows.roleRating(roleName(role.key))}>
                       {ratings.map((rating, i) => (
-                        <Cell key={columns[i].player.uid} best={best.has(i)}>
+                        <CompareCell key={columns[i].player.uid} best={best.has(i)}>
                           {rating === null ? missing : (
                             <span className="compare-figure">
                               {formatNumber(rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                             </span>
                           )}
-                        </Cell>
+                        </CompareCell>
                       ))}
-                    </Row>
+                    </CompareRow>
                   );
                 })}
-                <Row label={text.rows.probability}>
+                <CompareRow label={text.rows.probability}>
                   {columns.map((column) => (
-                    <Cell key={column.player.uid}>
+                    <CompareCell key={column.player.uid}>
                       {column.pick ? (
                         <span className={`scout-probability ${level(column.pick.suggestion.probability)}`}>
                           {formatPercent(column.pick.suggestion.probability)}
@@ -289,36 +289,36 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
                       ) : (
                         <span className="muted">{text.ownPlayer}</span>
                       )}
-                    </Cell>
+                    </CompareCell>
                   ))}
-                </Row>
-                <Row label={text.rows.fee}>
+                </CompareRow>
+                <CompareRow label={text.rows.fee}>
                   {columns.map((column) => (
-                    <Cell key={column.player.uid}>{money(column.pick?.suggestion.fee ?? null)}</Cell>
+                    <CompareCell key={column.player.uid}>{money(column.pick?.suggestion.fee ?? null)}</CompareCell>
                   ))}
-                </Row>
-                <Row label={text.rows.wage}>
+                </CompareRow>
+                <CompareRow label={text.rows.wage}>
                   {columns.map((column) => {
                     const wage = column.pick ? column.pick.suggestion.wage : detailsOf(column)?.contract?.wage;
                     return (
-                      <Cell key={column.player.uid}>
+                      <CompareCell key={column.player.uid}>
                         {wage === null || wage === undefined
                           ? missing
                           : `${formatWage(wage)}${wagePerPeriodShort}`}
-                      </Cell>
+                      </CompareCell>
                     );
                   })}
-                </Row>
-                <Row label={text.rows.contract}>
+                </CompareRow>
+                <CompareRow label={text.rows.contract}>
                   {columns.map((column) => (
-                    <Cell key={column.player.uid}>{formatDate(column.player.contractExpires) || missing}</Cell>
+                    <CompareCell key={column.player.uid}>{formatDate(column.player.contractExpires) || missing}</CompareCell>
                   ))}
-                </Row>
-                <Row label={text.rows.verdict}>
+                </CompareRow>
+                <CompareRow label={text.rows.verdict}>
                   {columns.map((column) => {
                     const verdict = column.pick ? verdictOf(column.pick.suggestion.fit, starter) : null;
                     return (
-                      <Cell key={column.player.uid}>
+                      <CompareCell key={column.player.uid}>
                         {column.pick === null ? (
                           <span className="muted">{text.starter}</span>
                         ) : (
@@ -329,14 +329,14 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
                             </span>
                           </span>
                         )}
-                      </Cell>
+                      </CompareCell>
                     );
                   })}
-                </Row>
+                </CompareRow>
               </tbody>
 
               <tbody>
-                <Heading
+                <CompareHeading
                   title={text.roleAttributes(
                     [ipRole, oopRole].flatMap((role) => (role ? [roleAbbreviation(role.key)] : [])).join(" · "),
                   )}
@@ -358,7 +358,7 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
                         const delta =
                           column.pick && value !== undefined && own !== undefined ? value - own : undefined;
                         return (
-                          <Cell key={column.player.uid} best={best.has(i)}>
+                          <CompareCell key={column.player.uid} best={best.has(i)}>
                             {value === undefined ? (
                               missing
                             ) : (
@@ -374,7 +374,7 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
                                 )}
                               </>
                             )}
-                          </Cell>
+                          </CompareCell>
                         );
                       })}
                     </tr>
@@ -424,7 +424,8 @@ function bestOf(
   return bestColumns(columns.map(value)).has(columns.indexOf(column));
 }
 
-function Heading({ title, span }: { title: string; span: number }) {
+/** The heading of a group of rows of a comparison; its rows and their cells follow. */
+export function CompareHeading({ title, span }: { title: string; span: number }) {
   return (
     <tr>
       <th scope="rowgroup" colSpan={span} className="compare-group">
@@ -434,16 +435,18 @@ function Heading({ title, span }: { title: string; span: number }) {
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+export function CompareRow({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
   return (
     <tr>
-      <th scope="row">{label}</th>
+      <th scope="row" title={title}>
+        {label}
+      </th>
       {children}
     </tr>
   );
 }
 
-function Cell({ best = false, children }: { best?: boolean; children: ReactNode }) {
+export function CompareCell({ best = false, children }: { best?: boolean; children: ReactNode }) {
   return (
     <td className={best ? "compare-cell best" : "compare-cell"}>
       {children}

@@ -1,11 +1,9 @@
 // Fixtures for the Scouting tab: the human manager's club with its squad line by line and the players a scout would
-// let go, a 4-3-3 he plays, the positions and roles the editor knows (the same as the core's), and recommendations
-// worked out from the fixture players, so the tab can be tried without the game.
+// let go, the positions and roles the editor knows (the same as the core's), and recommendations worked out from the
+// fixture players, so the tab can be tried without the game. The plans and the wonderkids are in mockPlanner.ts.
 
 import type {
-  BestEleven,
   City,
-  ElevenPick,
   ClubSummary,
   Departure,
   DepartureReason,
@@ -13,6 +11,7 @@ import type {
   DepthPlayer,
   DepthStatus,
   Fitting,
+  LimitCount,
   Line,
   Opportunities,
   Opportunity,
@@ -29,7 +28,6 @@ import type {
   SimilarRequest,
   Starter,
   Suggestion,
-  TacticSlot,
   Why,
   YouthIntakes,
 } from "../types";
@@ -137,16 +135,16 @@ export interface ScoutingFixtures {
   women: Set<number>;
 }
 
-const TRANSFER_BUDGET = 22_957_535;
+export const TRANSFER_BUDGET = 22_957_535;
 const WAGE_BUDGET = 3_638_850;
-const WAGE_ROOM = 666_235;
+export const WAGE_ROOM = 666_235;
 
 /** The human manager's club in the fixtures: the first men's club. */
-function humanClub(f: ScoutingFixtures): ClubSummary {
+export function humanClub(f: ScoutingFixtures): ClubSummary {
   return f.clubs.find((club) => !club.women)!;
 }
 
-const rating = (f: ScoutingFixtures, uid: number, key: string) => f.ratings[uid]?.[key] ?? 0;
+export const rating = (f: ScoutingFixtures, uid: number, key: string) => f.ratings[uid]?.[key] ?? 0;
 const best = (f: ScoutingFixtures, uid: number, keys: string[]) => Math.max(0, ...keys.map((key) => rating(f, uid, key)));
 
 /** The line a fixture player plays best. */
@@ -173,7 +171,7 @@ function depthStatus(players: number, cover: number, target: number): DepthStatu
 /** A made-up but steady weekly wage for a fixture player. */
 const wageOf = (p: PlayerSummary) => Math.round(250 + p.currentAbility ** 2.4 / 6);
 /** A made-up but steady transfer value for a fixture player. */
-const valueOf = (p: PlayerSummary) => Math.round(p.currentAbility ** 3 * 9);
+export const valueOf = (p: PlayerSummary) => Math.round(p.currentAbility ** 3 * 9);
 
 /** The squad of the club `clubUid` line by line, and its level, as `squad_report` works them out. */
 function depthOf(f: ScoutingFixtures, clubUid: number): { squad: PlayerSummary[]; lines: DepthLine[]; level: number } {
@@ -204,7 +202,8 @@ function depthOf(f: ScoutingFixtures, clubUid: number): { squad: PlayerSummary[]
   return { squad, lines, level };
 }
 
-export function scoutingOverview(f: ScoutingFixtures): ScoutingOverview {
+/** The club; `limits` once the league's rules were read (see `squadLimits`). */
+export function scoutingOverview(f: ScoutingFixtures, limits: LimitCount[] | null): ScoutingOverview {
   const club = humanClub(f);
   const { squad, lines, level } = depthOf(f, club.uid);
   const departures: Departure[] = [];
@@ -266,14 +265,16 @@ export function scoutingOverview(f: ScoutingFixtures): ScoutingOverview {
     },
     positions: POSITIONS,
     roles: ROLES,
+    formation: "4-3-3",
+    limits,
   };
 }
 
 /** A made-up but steady measure of how a fixture player suits a position. */
-function measure(f: ScoutingFixtures, player: PlayerSummary, request: ScoutRequest): Fitting {
+export function measure(f: ScoutingFixtures, player: PlayerSummary, request: ScoutRequest): Fitting {
   const position = POSITIONS.find((p) => p.key === request.position)!;
   const own = rating(f, player.uid, position.key);
-  const roleRating = Math.min(20, 4 + player.currentAbility / 13 + ((player.uid >> 3) % 5) / 2);
+  const roleRating = Math.min(20, 2 + player.currentAbility / 15 + ((player.uid >> 3) % 5) / 2);
   const factor = own >= 18 ? 1 : own >= 15 ? 0.97 : own >= 13 ? 0.88 : own >= 10 ? 0.75 : 0;
   const fit = Math.max(0, Math.min(100, Math.round(((roleRating - 5) / 12) * 100 * factor)));
   const firstOf = (phase: "inPossession" | "outOfPossession") => {
@@ -291,7 +292,12 @@ function measure(f: ScoutingFixtures, player: PlayerSummary, request: ScoutReque
   };
 }
 
-function suggestion(f: ScoutingFixtures, player: PlayerSummary, request: ScoutRequest, club: ClubSummary): Suggestion {
+export function suggestion(
+  f: ScoutingFixtures,
+  player: PlayerSummary,
+  request: ScoutRequest,
+  club: ClubSummary,
+): Suggestion {
   const fitting = measure(f, player, request);
   const value = valueOf(player);
   const theirs = f.clubs.find((c) => c.uid === player.clubUid);
@@ -381,92 +387,8 @@ export function scoutingSuggest(f: ScoutingFixtures, request: ScoutRequest): Sco
   };
 }
 
-/** The 4-3-3 the human manager plays in the fixtures: [position, role with the ball, role without it]. */
-const FOUR_THREE_THREE: [string, string, string][] = [
-  ["gk", "gk", "gk"],
-  ["dr", "fb", "fb"],
-  ["dc", "cb", "cb"],
-  ["dc", "bcb", "ccb"],
-  ["dl", "ifb", "fb"],
-  ["dm", "dm", "dm"],
-  ["mc", "cm", "cm"],
-  ["mc", "ap", "pcm"],
-  ["amr", "if", "w"],
-  ["aml", "w", "w"],
-  ["st", "cfd", "cfd"],
-];
-
-const LINE_OF: Record<string, Line> = {
-  gk: "goalkeeper",
-  dr: "fullBack",
-  dc: "centreBack",
-  dl: "fullBack",
-  dm: "defensiveMidfield",
-  mc: "centralMidfield",
-  amr: "wide",
-  aml: "wide",
-  st: "striker",
-};
-
-/**
- * The best XI of the human manager's club for its 4-3-3, as `best_eleven` gives it: every place to the free player
- * who fits it best, then the second choices from those left; a fixture player in a few is injured or banned and left
- * out unless `withUnavailable`.
- */
-export function bestEleven(f: ScoutingFixtures, withUnavailable: boolean): BestEleven {
-  const club = humanClub(f);
-  const own = f.players.filter((p) => p.clubUid === club.uid);
-  const injured = (p: PlayerSummary) => p.uid % 19 === 0;
-  const banned = (p: PlayerSummary) => p.uid % 23 === 0;
-  const leftOut = withUnavailable
-    ? []
-    : own.filter((p) => injured(p) || banned(p)).map((p) => ({ uid: p.uid, name: p.name, injured: injured(p), banned: banned(p) }));
-  const squad = own.filter((p) => !leftOut.some((l) => l.uid === p.uid));
-  const fitOf = (p: PlayerSummary, position: string): ElevenPick | null => {
-    const own = rating(f, p.uid, position);
-    const factor = own >= 18 ? 1 : own >= 15 ? 0.97 : own >= 13 ? 0.88 : own >= 10 ? 0.75 : 0;
-    if (factor === 0) return null;
-    const base = Math.min(20, 4 + p.currentAbility / 13 + ((p.uid >> 3) % 5) / 2);
-    const fitIn = Math.round(base * factor * 10) / 10;
-    const fitOut = Math.round((base - 0.6) * factor * 10) / 10;
-    return { uid: p.uid, name: p.name, fit: Math.round(((fitIn + fitOut) / 2) * 10) / 10, fitIn, fitOut };
-  };
-  const pickFrom = (pool: PlayerSummary[]) => {
-    const taken = new Set<number>();
-    return FOUR_THREE_THREE.map(([position]) => {
-      const best = pool
-        .filter((p) => !taken.has(p.uid))
-        .map((p) => fitOf(p, position))
-        .filter((pick): pick is ElevenPick => pick !== null)
-        .sort((a, b) => b.fit - a.fit)[0];
-      if (best) taken.add(best.uid);
-      return best ?? null;
-    });
-  };
-  const first = pickFrom(squad);
-  const chosen = new Set(first.flatMap((pick) => (pick ? [pick.uid] : [])));
-  const second = pickFrom(squad.filter((p) => !chosen.has(p.uid)));
-  const places = FOUR_THREE_THREE.map(([position, inPossession, outOfPossession], index) => {
-    const place: TacticSlot = {
-      index,
-      inPossession,
-      outOfPossession,
-      inPossessionMask: "",
-      outOfPossessionMask: "",
-      line: LINE_OF[position],
-      side: position.endsWith("r") ? "right" : position.endsWith("l") ? "left" : null,
-      position,
-      positionWithout: position,
-      player: null,
-    };
-    return { place, first: first[index], second: second[index] };
-  });
-  const total = Math.round(first.reduce((sum, pick) => sum + (pick ? pick.fit * 10 : 0), 0)) / 10;
-  return { club, places, total, leftOut };
-}
-
 /** The position among the core's a fixture player plays best: the one he is rated highest at. */
-function bestPositionOf(f: ScoutingFixtures, uid: number): string {
+export function bestPositionOf(f: ScoutingFixtures, uid: number): string {
   let found = POSITIONS[0].key;
   let top = 0;
   for (const position of POSITIONS) {

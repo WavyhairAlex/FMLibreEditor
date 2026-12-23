@@ -41,6 +41,11 @@ export function positionLabel(key: string): string {
   return labelIn(POSITION_LABELS, key) ?? key.toUpperCase();
 }
 
+/** The name of what decides how a player develops: a personality value ("professionalism") or an attribute. */
+export function traitLabel(key: string): string {
+  return labelIn(PERSONALITY_LABELS, key) ?? labelIn(ATTRIBUTE_LABELS, key) ?? key;
+}
+
 export const CLUB_FACILITY_LABELS = strings.clubFacilities;
 
 export const SUPPORTER_TRAIT_LABELS = strings.supporterTraits;

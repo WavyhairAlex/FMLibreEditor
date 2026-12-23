@@ -845,6 +845,10 @@ pub enum ScoutError {
     UnknownRole {
         key: String,
     },
+    /// A signing was asked of a player who is the club's own, or plays for it on loan.
+    OwnPlayer {
+        name: String,
+    },
     Memory(MemoryError),
 }
 
@@ -858,6 +862,7 @@ impl fmt::Display for ScoutError {
                 write!(f, "no tactic of club {club} was found; pick a team in the game first")
             }
             ScoutError::UnknownRole { key } => write!(f, "unknown role {key}"),
+            ScoutError::OwnPlayer { name } => write!(f, "{name} is the club's player already"),
             ScoutError::Memory(err) => write!(f, "{err}"),
         }
     }
@@ -871,6 +876,7 @@ impl Coded for ScoutError {
             ScoutError::NotPlaced => "scout.notPlaced",
             ScoutError::NoTactic { .. } => "scout.noTactic",
             ScoutError::UnknownRole { .. } => "scout.unknownRole",
+            ScoutError::OwnPlayer { .. } => "scout.ownPlayer",
             ScoutError::Memory(err) => err.code(),
         }
     }
@@ -879,6 +885,7 @@ impl Coded for ScoutError {
         match self {
             ScoutError::NoTactic { club } => vec![("club", club.to_string())],
             ScoutError::UnknownRole { key } => vec![("role", key.clone())],
+            ScoutError::OwnPlayer { name } => vec![("name", name.clone())],
             ScoutError::Memory(err) => err.params(),
             ScoutError::NotPlaced => Vec::new(),
         }
@@ -1242,6 +1249,10 @@ pub struct ScoutRequest {
     pub min_probability: Option<u8>,
     /// Leave out players without a club.
     pub no_free_agents: bool,
+    /// Only players whose estimated fee and wage the club's budgets still hold, where those are known.
+    pub within_budget: bool,
+    /// Only players who fit at least this well (0–100).
+    pub min_fit: Option<u8>,
     pub order: ScoutOrder,
     /// How many to return; 50 when none.
     pub limit: Option<usize>,
@@ -1298,7 +1309,7 @@ pub struct Suggestion {
     /// second team he plays in), which would sell him.
     pub owner_club: Option<String>,
     pub owner_club_uid: Option<u32>,
-    /// How much the total fit of the club's best eleven for its tactic would rise with him in the squad, to one
+    /// How many points the total fit of the club's best eleven for its tactic would rise with him in the squad, to one
     /// decimal (0 when he would not make it), and the index of the place he would take there; none where the caller
     /// did not hand [`Session::scout`] the tactic's places (see [`crate::eleven_gain`]).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1391,6 +1402,15 @@ pub(crate) fn position_factor(rating: u8) -> f32 {
     }
 }
 
+/// How much of a player's fit for a place is his fit for its role with the ball; the rest is for the one without it.
+pub(crate) const IN_POSSESSION_SHARE: f32 = 0.6;
+
+/// A role's rating (1–20) as a fit, 0–100, for one who brings `factor` of it to the position (see
+/// [`position_factor`]). A rating of 5 is no fit at all and 17 a full one; the game shows few players above that.
+pub(crate) fn out_of_hundred(rating: f32, factor: f32) -> f32 {
+    ((rating - 5.0) / 12.0 * 100.0 * factor).clamp(0.0, 100.0)
+}
+
 /// The lowest position rating a recommendation may have.
 pub(crate) const LOWEST_RATING: u8 = 10;
 
@@ -1460,9 +1480,13 @@ pub fn role_fit(player: &PlayerSummary) -> Vec<RoleFit> {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Measured {
     pub(crate) fit: u8,
-    ip: Option<(f32, &'static str)>,
-    oop: Option<(f32, &'static str)>,
-    rating: u8,
+    /// His attributes for the two roles together, 1–20, less what he lacks at the position.
+    pub(crate) both: f32,
+    /// His rating for each role, and the role.
+    pub(crate) ip: Option<(f32, &'static str)>,
+    pub(crate) oop: Option<(f32, &'static str)>,
+    /// His rating at the position, 1–20.
+    pub(crate) rating: u8,
 }
 
 /// Roles by key with their attribute weights.
@@ -1508,13 +1532,12 @@ impl Measure {
         let ip = best(&self.ip);
         let oop = best(&self.oop);
         let both = match (ip, oop) {
-            (Some((ip, _)), Some((oop, _))) => 0.6 * ip + 0.4 * oop,
+            (Some((ip, _)), Some((oop, _))) => IN_POSSESSION_SHARE * ip + (1.0 - IN_POSSESSION_SHARE) * oop,
             (Some((one, _)), None) | (None, Some((one, _))) => one,
             (None, None) => return None,
         };
-        // A role rating of 5 is no fit at all and 17 a full one; the game shows few players above that.
-        let fit = ((both - 5.0) / 12.0 * 100.0 * position_factor(rating)).round().clamp(0.0, 100.0) as u8;
-        Some(Measured { fit, ip, oop, rating })
+        let factor = position_factor(rating);
+        Some(Measured { fit: out_of_hundred(both, factor).round() as u8, both: both * factor, ip, oop, rating })
     }
 }
 
@@ -1562,6 +1585,29 @@ pub(crate) const SHORTLIST: usize = 400;
 /// The youngest a future prospect may be past.
 const PROSPECT_AGE: u16 = 21;
 
+/// The least a fee is estimated at, in hundredths of the player's value: one listed, whose contract is about to run
+/// out (see [`probability`]).
+const LEAST_FEE: i64 = 28;
+
+/// Whether what is known of a player without reading his contract may bring an estimate of the fee within the budget:
+/// he is for sale, at a value low enough. Where not, only a release clause can.
+fn fee_may_fit(player: &PlayerSummary, transfer_budget: Option<i64>) -> bool {
+    let value = player.transfer_value.map(i64::from).filter(|_| player.club_uid.is_some());
+    transfer_budget.zip(value).is_none_or(|(budget, value)| value * LEAST_FEE / 100 <= budget)
+        && (player.club_uid.is_none() || player.transfer_value != Some(NOT_FOR_SALE))
+}
+
+/// Whether a release clause brings the fee within the budget.
+fn clause_fits(clause: Option<u32>, transfer_budget: Option<i64>) -> bool {
+    clause.is_some_and(|clause| transfer_budget.is_none_or(|budget| i64::from(clause) <= budget))
+}
+
+/// Whether the wage he has may bring an estimate of the one he asks for within what the club can add.
+fn wage_may_fit(player: &PlayerSummary, wage_room: Option<i64>) -> bool {
+    let wage = player.wage.map(i64::from).filter(|&wage| wage > 0);
+    wage_room.zip(wage).is_none_or(|(room, wage)| wage * 5 / 4 <= room.max(0))
+}
+
 impl Session {
     /// Players to recommend for the position `request` describes, best first, for `buyer`, with the club's own
     /// players there to compare. Reads the shortlisted players' reputation, ambition and contract from memory. With
@@ -1577,6 +1623,7 @@ impl Session {
     ) -> Result<Scouted, ScoutError> {
         let measure = Measure::new(request)?;
         let today = self.game_date();
+        let wage_room = buyer.wage_room();
 
         // The club's own players there, best first.
         let mut own: Vec<(&PlayerSummary, Measured)> = players
@@ -1618,9 +1665,19 @@ impl Session {
             if player.position_ratings[measure.position] < LOWEST_RATING {
                 continue;
             }
-            let Some(m) = measure.of(player) else {
+            if request.within_budget && !wage_may_fit(player, wage_room) {
+                continue;
+            }
+            let Some(m) = measure.of(player).filter(|m| request.min_fit.is_none_or(|min| m.fit >= min)) else {
                 continue;
             };
+            // The contract is read only where nothing but a release clause can make him cheap enough.
+            if request.within_budget
+                && !fee_may_fit(player, buyer.transfer_budget)
+                && !clause_fits(self.facts(player, today).release_clause, buyer.transfer_budget)
+            {
+                continue;
+            }
             // A player the club, or another human manager's, has lent out or plays in its second team is its own.
             let owner = self.contract_club(player);
             if owner == Some(buyer.club.uid) || owner.is_some_and(|club| human_clubs.contains(&club)) {
@@ -1644,13 +1701,16 @@ impl Session {
         fitting_players.sort_by(|a, b| rank(b.0, &b.1).total_cmp(&rank(a.0, &a.1)));
         fitting_players.truncate(SHORTLIST);
 
-        let wage_room = buyer.wage_room();
         let looking = Looking { buyer, clubs, today, wage_room };
+        let within = |amount: Option<i64>, most: Option<i64>| {
+            most.is_none_or(|most| amount.is_some_and(|amount| amount <= most.max(0)))
+        };
         let mut suggestions: Vec<Suggestion> = fitting_players
             .into_iter()
             .map(|(player, m, owner)| self.suggestion(player, m, owner, request.purpose, &looking))
             .filter(|s| request.max_fee.is_none_or(|max| s.fee.is_some_and(|fee| fee <= max)))
             .filter(|s| request.min_probability.is_none_or(|min| s.probability >= min))
+            .filter(|s| !request.within_budget || (within(s.fee, buyer.transfer_budget) && within(s.wage, wage_room)))
             .collect();
         match request.order {
             ScoutOrder::Score => {
@@ -1705,11 +1765,8 @@ impl Session {
         purpose: Purpose,
         looking: &Looking<'_>,
     ) -> Suggestion {
-        // The club that would sell him: the one his contract is with.
-        let seller = owner.or(player.club_uid).and_then(|uid| looking.clubs.get(uid));
         let lent = owner.filter(|&uid| Some(uid) != player.club_uid);
-        let facts = self.facts(player, looking.today);
-        let (probability, reasons, fee, wage) = probability(player, &facts, seller, looking);
+        let Terms { probability, reasons, fee, wage } = self.terms(player, owner, looking);
         Suggestion {
             fitting: fitting(player, m),
             probability,
@@ -1723,6 +1780,16 @@ impl Session {
             gain: None,
             gain_slot: None,
         }
+    }
+
+    /// How likely the player is to join, and for what; `owner` is the club his contract is with, when it is not the one
+    /// he plays for (see [`Session::contract_club`]).
+    pub(crate) fn terms(&self, player: &PlayerSummary, owner: Option<u32>, looking: &Looking<'_>) -> Terms {
+        // The club that would sell him: the one his contract is with.
+        let seller = owner.or(player.club_uid).and_then(|uid| looking.clubs.get(uid));
+        let facts = self.facts(player, looking.today);
+        let (probability, reasons, fee, wage) = probability(player, &facts, seller, looking);
+        Terms { probability, reasons, fee, wage }
     }
 
     /// What decides a move that the player list does not hold, on the game's date `today`.
@@ -1759,6 +1826,14 @@ pub(crate) struct Looking<'a> {
     pub(crate) clubs: &'a SearchIndex<ClubSummary>,
     pub(crate) today: Option<FmDate>,
     pub(crate) wage_room: Option<i64>,
+}
+
+/// The estimates of a move (see [`Suggestion`]).
+pub(crate) struct Terms {
+    pub(crate) probability: u8,
+    pub(crate) reasons: Vec<Reason>,
+    pub(crate) fee: Option<i64>,
+    pub(crate) wage: Option<i64>,
 }
 
 struct Facts {
@@ -1911,6 +1986,33 @@ fn going_wage(ability: u16) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn who_may_be_afforded_before_a_closer_look() {
+        let player = |value: Option<i32>, wage: u32| {
+            let mut player = PlayerSummary::test(1, "A");
+            (player.club_uid, player.transfer_value, player.wage) = (Some(9), value, Some(wage as _));
+            player
+        };
+        let may = |player: &PlayerSummary| fee_may_fit(player, Some(2_800_000)) && wage_may_fit(player, Some(10_000));
+        // Listed and with his contract running out, he may cost 28% of his value.
+        assert!(may(&player(Some(10_000_000), 8_000)));
+        assert!(!may(&player(Some(10_100_000), 8_000)));
+        // He asks for a quarter more than he earns.
+        assert!(!may(&player(Some(1_000_000), 8_100)));
+        assert!(!may(&player(Some(NOT_FOR_SALE), 100)));
+        // Nothing is known against one without a value, or a club whose budgets are not known.
+        assert!(may(&player(None, 8_000)));
+        let dear = player(Some(90_000_000), 90_000);
+        assert!(fee_may_fit(&dear, None) && wage_may_fit(&dear, None));
+        // One without a club costs nothing.
+        let mut free = player(Some(90_000_000), 0);
+        free.club_uid = None;
+        assert!(may(&free));
+        // Whatever he is worth, and not for sale too, a release clause lets him go for what it says.
+        assert!(clause_fits(Some(2_800_000), Some(2_800_000)) && clause_fits(Some(9_000_000), None));
+        assert!(!clause_fits(Some(2_800_001), Some(2_800_000)) && !clause_fits(None, None));
+    }
 
     #[test]
     fn every_mask_is_two_bits_with_one_of_21_to_23() {

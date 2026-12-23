@@ -2,8 +2,9 @@
 // `ListBrowser`): drawn over the window at the pointer, built as the squad's More actions menu is (`TeamActionMenu`),
 // with its items' roles, the arrow keys, Escape and the focus back on the row.
 
-import { Fragment, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { topModal } from "./useModal";
 
 /** The room the menu keeps between itself and the edge of the window. */
 const GAP = 4;
@@ -19,8 +20,12 @@ export interface RowMenuItem {
   waiting?: boolean;
   /** Whether it opens a dialog. */
   dialog?: boolean;
+  /** For an item that turns something on and off: whether it is on. */
+  checked?: boolean;
   /** Whether a rule stands above it. */
   rule?: boolean;
+  /** What it and the items after it are about, in small print over it. */
+  heading?: string;
   run: () => void;
 }
 
@@ -38,6 +43,8 @@ interface RowMenuProps {
 /** A row's menu, open at `x`, `y`. */
 export function RowMenu({ x, y, label, items, onClose }: RowMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
+  // Inside the dialog it was opened from, if one is up: the dialog lies over the window, and keeps the focus in itself.
+  const [host] = useState(() => topModal() ?? document.body);
   const close = useRef(onClose);
   useLayoutEffect(() => {
     close.current = onClose;
@@ -58,7 +65,7 @@ export function RowMenu({ x, y, label, items, onClose }: RowMenuProps) {
     if (x + width > room) {
       list.style.left = `${Math.max(GAP, x - width)}px`;
     }
-    list.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    list.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
   }, [x, y]);
 
   // A press elsewhere closes it, and so does a scroll or a resize: the row moves with the list, the menu does not.
@@ -89,7 +96,7 @@ export function RowMenu({ x, y, label, items, onClose }: RowMenuProps) {
   };
 
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
     const at = buttons.findIndex((button) => button === document.activeElement);
     let next: HTMLElement | undefined;
     switch (event.key) {
@@ -138,9 +145,15 @@ export function RowMenu({ x, y, label, items, onClose }: RowMenuProps) {
       {items.map((item, at) => (
         <Fragment key={item.id}>
           {item.rule && at > 0 && <div className="squad-menu-rule" role="separator" />}
+          {item.heading !== undefined && (
+            <div className="squad-menu-section" role="presentation">
+              {item.heading}
+            </div>
+          )}
           <button
             type="button"
-            role="menuitem"
+            role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+            aria-checked={item.checked}
             tabIndex={-1}
             // Dimmed, not disabled: the keys still reach it, and its note says why it waits.
             aria-disabled={item.waiting || undefined}
@@ -149,10 +162,15 @@ export function RowMenu({ x, y, label, items, onClose }: RowMenuProps) {
             onClick={() => pick(item)}
           >
             {item.label}
+            {item.checked && (
+              <svg className="row-menu-check" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+              </svg>
+            )}
           </button>
         </Fragment>
       ))}
     </div>,
-    document.body,
+    host,
   );
 }

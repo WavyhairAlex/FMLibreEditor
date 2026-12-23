@@ -57,6 +57,7 @@ import {
 import { StarRequest, useStarRequest } from "./StarRequest";
 import { readTeams, TeamsSwitch, type Teams } from "./TeamsSwitch";
 import { Tips } from "./Tips";
+import type { ScoutAsk } from "./ScoutingBrowser";
 import type {
   BridgeInfo,
   CareerOpened,
@@ -74,6 +75,8 @@ import { UpdateCheck, UpdateNotice } from "./UpdateNotice";
 import { ComparisonContext, useComparison } from "./useComparison";
 import { modalOpen, topModal } from "./useModal";
 import { askToLeave, EditorContext, profileOnTop } from "./useProfileEditing";
+import { reloadWatch, useWatch, useWatchNews } from "./watch";
+import { WatchToast } from "./WatchToast";
 import { useWhatsNew } from "./whatsNew";
 import { WhatsNewDialog } from "./WhatsNewDialog";
 import "./App.css";
@@ -256,10 +259,14 @@ function App() {
   const [changeFilter, setChangeFilter] = useChangeFilter();
   // The Changes tab counts what this connection wrote: the earlier changes of the history are not news.
   const sessionChanges = log.filter((change) => !change.earlier).length;
-  // The masthead stands closer when it would not fit: the count after the Changes tab, the game's date and Reload in
-  // place of Refresh widen it.
+  // The watch lists' notices, read with the game and asked after as it is played: the Scouting tab counts the unread.
+  useWatchNews(connected, readings);
+  const { unread } = useWatch();
+  const tabCounts: Partial<Record<View, number>> = { scouting: unread, changes: sessionChanges };
+  // The masthead stands closer when it would not fit: the counts after the tabs, the game's date and Reload in place
+  // of Refresh widen it.
   const masthead = useRef<HTMLElement>(null);
-  useMastheadFit(masthead, [sessionChanges, connection !== null, connection?.gameDate]);
+  useMastheadFit(masthead, [sessionChanges, unread, connection !== null, connection?.gameDate]);
   const update = useUpdateCheck();
   // What this version brings: told once after an update, and again from the foot of the window or the palette.
   const whatsNew = useWhatsNew(update.current);
@@ -482,6 +489,7 @@ function App() {
     edited();
     // The favourites and the profiles opened last are the career's: they come with it.
     void loadKept();
+    reloadWatch();
   };
 
   // Freezes or speeds cleared from the frozen notice: the career's counts change, and the game is held differently.
@@ -557,6 +565,15 @@ function App() {
       askToLeave(() => setView(id));
     }
   };
+
+  // The notices of the watch lists, from the foot of the window: the Scouting tab shows them.
+  const [scoutAsk, setScoutAsk] = useState<ScoutAsk | null>(null);
+  const showNotices = () =>
+    askToLeave(() => {
+      viewChosen.current = true;
+      setView("scouting");
+      setScoutAsk({ watch: true });
+    });
 
   // The Clubs tab's switch between the clubs and the national teams: like another tab, it asks first while edits are
   // pending in the open profile.
@@ -865,7 +882,7 @@ function App() {
               onClick={() => show(id)}
             >
               {label}
-              {id === "changes" && sessionChanges > 0 && <small>{sessionChanges}</small>}
+              {(tabCounts[id] ?? 0) > 0 && <small>{tabCounts[id]}</small>}
             </button>
           ))}
         </nav>
@@ -1040,6 +1057,7 @@ function App() {
                         version={dataVersion}
                         active={view === "scouting"}
                         gameDate={connection.gameDate}
+                        ask={scoutAsk}
                       />
                     </Suspense>
                   )}
@@ -1075,6 +1093,7 @@ function App() {
         {connection && written && (
           <WrittenNotice key={written[0]} count={written.length} onUndo={undoWritten} onGone={forgetWritten} />
         )}
+        {connection && written === null && <WatchToast onShow={showNotices} />}
       </div>
 
       <footer className="colophon">

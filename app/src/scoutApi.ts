@@ -1,27 +1,58 @@
-// The Scouting tab's own commands beyond the advice (see `editing.ts` for those): the best XI, the lists of
-// opportunities, players like a given one, a player's fit for the roles he can play, saving a scout report, and the club's youth intakes with the cities a city of birth can be set to.
-// All of them only read the game.
+// The Scouting tab's own commands beyond the advice (see `editing.ts` for those): the squad for its tactic, a transfer
+// planned before it is made, the lists of opportunities, players like a given one, the wonderkids and what a player may
+// become, a player's fit for the roles he can play, saving a scout report, and the club's youth intakes with the cities
+// a city of birth can be set to. All of them only read the game.
 
 import { invoke } from "@tauri-apps/api/core";
 import { call, inTauri } from "./api";
 import type {
-  BestEleven,
   City,
   ExportReport,
+  FutureProfile,
   Opportunities,
   OpportunityRequest,
+  PlacePlan,
+  PlanRequest,
   PlayerDetails,
   RoleFit,
   Similar,
   SimilarRequest,
+  SquadPlan,
+  TransferPlan,
+  WeighedProspect,
+  WonderkidRequest,
+  Wonderkids,
   YouthIntakes,
+  YouthQuality,
 } from "./types";
 
 /**
- * The best XI of the user's club for the tactic its first team plays, with the second choices; the injured and the
- * banned count only with `withUnavailable`. Fails with `scouting.noTactic` where the tactic cannot be read.
+ * The squad of the user's club for the tactic its first team plays: its elevens, who can play each place, and the
+ * formations that suit it. The injured and the banned count only with `withUnavailable`. Fails with
+ * `scouting.noTactic` where the tactic cannot be read, as the two plans below do.
  */
-export const bestEleven = (withUnavailable: boolean) => call<BestEleven>("best_eleven", { withUnavailable });
+export const squadPlan = (withUnavailable: boolean) => call<SquadPlan>("squad_plan", { withUnavailable });
+
+/** The user's club as a transfer is planned against it: its eleven, its budgets and its league's limits. */
+export const transferPlan = () => call<TransferPlan>("transfer_plan");
+
+/** The players to sign for one place of the tactic, and what each would change. */
+export const placePlan = (request: PlanRequest) => call<PlacePlan>("place_plan", { request });
+
+/** Reads the leagues' squad rules, once a connection, which takes a second or two; whether they are read now. */
+export const readSquadLimits = () => call<boolean>("read_squad_limits");
+
+/** The young players with the most to come. */
+export const findWonderkids = (request: WonderkidRequest) => call<Wonderkids>("wonderkids", { request });
+
+/** What the players `uids` may become, weighed against each other. */
+export const weighProspects = (uids: number[]) => call<WeighedProspect[]>("prospects", { uids });
+
+/** The nations and the clubs by how good they are at bringing players up. */
+export const youthQuality = () => call<YouthQuality>("youth_quality");
+
+/** What the player `uid` may be in one to five years. */
+export const playerFuture = (uid: number) => call<FutureProfile>("player_future", { uid });
 
 /** The players of one list of opportunities, and how many every list holds. */
 export const scoutingOpportunities = (request: OpportunityRequest) =>

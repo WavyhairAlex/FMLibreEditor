@@ -131,7 +131,7 @@ export function FoundTable<T extends Suggestion>({
                 </td>
               ))}
               <td className="scout-col-actions">
-                <RowActions name={s.player.name} {...actions(s)} />
+                <RowActions player={s.player} {...actions(s)} />
               </td>
             </tr>
           );

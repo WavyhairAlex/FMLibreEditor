@@ -14,13 +14,14 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use fmlibre_core::{
     ATTRIBUTE_GROUPS, ArrayCandidate, ArrayRvas, ArraySource, AttributeBound, BuildProfile, Buyer, CaptainRole,
     ClubIndex, Entity, ExportFormat, ExportHeader, Exported, Field, FmDate, Found, GAME_EXE, GAME_PLUGIN, GameInfo,
-    GamePictures, GraphicsIndex, Kind, LoadedSave, Loan, LoanDeal, MANAGER, Manager, MoveTerms, NameKind, PERSONALITY,
-    POSITIONS, PersonNames, Picture, PlayerFilter, PlayerIndex, PlayerOrder, PlayerSort, PrizeAmount, PrizeMoney,
-    PrizeStage, ProfileNotes, Purpose, STAFF_ATTRIBUTE_GROUPS, SUPPORTER_MIX, SUPPORTER_TRAITS, Scale, ScanOptions,
-    ScoutOrder, ScoutRequest, Season, Session, SessionError, SponsorshipReadError, SquadRule, StaffIndex, StrongFoot,
-    Target, Tie, TieTarget, TransferShares, date_line, diagnostics_report, finance_line, find_game, job_name,
-    layout_line, manager_line, nations, profile_text, retirement_line, saves_loaded_line, scan_object_arrays,
-    secondary_nation_names, sort_players, trained_names,
+    GamePictures, GraphicsIndex, Kind, LimitCount, LoadedSave, Loan, LoanDeal, MANAGER, Manager, MoveTerms, NameKind,
+    PERSONALITY, POSITIONS, PersonNames, Picture, PlanRequest, PlayerFilter, PlayerIndex, PlayerOrder, PlayerSort,
+    PrizeAmount, PrizeMoney, PrizeStage, ProfileNotes, Prospect, Purpose, STAFF_ATTRIBUTE_GROUPS, SUPPORTER_MIX,
+    SUPPORTER_TRAITS, Scale, ScanOptions, ScoutOrder, ScoutRequest, Season, Session, SessionError,
+    SponsorshipReadError, SquadLimits, SquadRule, StaffIndex, StrongFoot, Target, Tie, TieTarget, TransferShares,
+    ValueModel, WonderkidOrder, WonderkidRequest, date_line, diagnostics_report, finance_line, find_game,
+    future_profile, job_name, layout_line, manager_line, nations, profile_text, retirement_line, saves_loaded_line,
+    scan_object_arrays, secondary_nation_names, sort_players, trained_names,
 };
 #[cfg(target_os = "macos")]
 use fmlibre_mem::MachImage;
@@ -777,6 +778,55 @@ enum Command {
         /// say too whether its places equal those of the first tactic found the other way.
         #[arg(long)]
         eleven: bool,
+    },
+    /// Plan a transfer for the human manager's club as the app's planner does: its best eleven and how it stands
+    /// against its league's limits on foreign and homegrown players, then, for the place given (or the player), the
+    /// other ten, who drops out, and the players to sign with their cost over three years. With --limits, only how the
+    /// squad of any club stands against its league's limits. Only reads memory.
+    Planner {
+        /// The club (the human manager's when none).
+        #[arg(long)]
+        club: Option<u32>,
+        /// The place of the tactic to sign for, by its index.
+        #[arg(long)]
+        place: Option<usize>,
+        /// A player to weigh whatever else is asked, by UID.
+        #[arg(long)]
+        uid: Option<u32>,
+        /// Look past the budgets and at those who would not better the eleven too.
+        #[arg(long)]
+        anyone: bool,
+        #[arg(long)]
+        limits: bool,
+        #[arg(long, default_value_t = 15)]
+        limit: usize,
+    },
+    /// List the wonderkids for the human manager's club as the app does, with what the editor expects of each; with
+    /// --youth, the nations and the clubs by how good they are at bringing players up; with --future, one player's
+    /// likely attributes and value in the years to come. Only reads memory.
+    Wonderkids {
+        #[arg(long)]
+        club: Option<u32>,
+        #[arg(long)]
+        max_age: Option<u16>,
+        #[arg(long)]
+        min_potential: Option<i16>,
+        /// expected, chance, potential, ability, gained, profit or price.
+        #[arg(long, default_value = "expected")]
+        order: String,
+        /// Only players the club can pay.
+        #[arg(long)]
+        affordable: bool,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        /// A career's file of development records, for what each gained and who is new.
+        #[arg(long, value_name = "FILE")]
+        records: Option<PathBuf>,
+        #[arg(long)]
+        youth: bool,
+        /// The player whose future to show, by UID.
+        #[arg(long, value_name = "UID")]
+        future: Option<u32>,
     },
     /// Show a club's teams: their kind, captains and players with their live values.
     Teams {
@@ -1723,6 +1773,29 @@ fn run(cli: Cli) -> Result<()> {
                 ..ScoutRequest::default()
             });
             scout(&session, club, request, squad, tactics, eleven)
+        }
+        Command::Planner { club, place, uid, anyone, limits, limit } => {
+            planner(&connect(process, ArraySource::ProfileFirst)?, club, place, uid, anyone, limits, limit)
+        }
+        Command::Wonderkids { club, max_age, min_potential, order, affordable, limit, records, youth, future } => {
+            let order = match order.as_str() {
+                "chance" => WonderkidOrder::Chance,
+                "potential" => WonderkidOrder::Potential,
+                "ability" => WonderkidOrder::Ability,
+                "gained" => WonderkidOrder::Gained,
+                "profit" => WonderkidOrder::Profit,
+                "price" => WonderkidOrder::Price,
+                _ => WonderkidOrder::Expected,
+            };
+            let request = WonderkidRequest {
+                max_age,
+                min_potential,
+                order,
+                within_budget: affordable,
+                limit: Some(limit),
+                ..WonderkidRequest::default()
+            };
+            wonderkids(&connect(process, ArraySource::ProfileFirst)?, club, &request, records.as_deref(), youth, future)
         }
         Command::Teams { club } => teams(&connect(process, ArraySource::ProfileFirst)?, club),
         Command::SaveFile => save_file(&connect(process, ArraySource::ProfileFirst)?),
@@ -7542,7 +7615,21 @@ fn best_eleven(
             pick(&place.second)
         );
     }
-    println!("total fit {:.1}", eleven.total);
+    println!("average fit {:.1}, of the second eleven {:.1}", eleven.average.fit, eleven.second_average.fit);
+    let plan = fmlibre_core::squad_plan(&slots, &squad.squad);
+    println!("formation {}", plan.formation.as_deref().unwrap_or("?"));
+    for formation in plan.formations.iter().take(5) {
+        println!(
+            "  {:<10} {:.1}{}{}",
+            formation.name,
+            formation.average,
+            if formation.holding { " (holding midfielders)" } else { "" },
+            if formation.current { "  <- the tactic's" } else { "" }
+        );
+    }
+    let spare: Vec<String> = plan.rotation.iter().map(|p| format!("{} {:.1}", p.name, p.fit)).collect();
+    println!("rotation: {}", spare.join(", "));
+    println!("all in {:.3} s", started.elapsed().as_secs_f64());
     let left: Vec<String> = squad
         .left_out
         .iter()
@@ -7571,6 +7658,288 @@ fn best_eleven(
                 tactic.slots.len()
             );
         }
+    }
+    Ok(())
+}
+
+/// The lists and the club a plan is made from.
+struct Lists {
+    players: PlayerIndex,
+    clubs: ClubIndex,
+    human: Vec<u32>,
+    club: fmlibre_core::ClubSummary,
+    finances: Option<fmlibre_core::Finances>,
+}
+
+impl Lists {
+    fn read(session: &Session, club: Option<u32>) -> Result<Self> {
+        let players = PlayerIndex::new(session.players()?);
+        let clubs = ClubIndex::new(session.clubs()?);
+        let human: Vec<u32> = session.staff()?.iter().filter(|s| s.is_human).filter_map(|s| s.club_uid).collect();
+        let uid = club.or_else(|| human.first().copied()).context("no club given and no human manager with a club")?;
+        let club = clubs.get(uid).with_context(|| format!("no club with UID {uid}"))?.clone();
+        let finances = session.club_details(&club)?.and_then(|details| details.finances);
+        Ok(Lists { players, clubs, human, club, finances })
+    }
+}
+
+fn print_limits(limits: &[LimitCount], counts: Option<&[bool]>) {
+    for (i, count) in limits.iter().enumerate() {
+        let counted = counts.is_some_and(|counts| counts[i]);
+        println!(
+            "  {:<58} {:>2}{} {} {:>2}",
+            count.limit.name,
+            count.members.len(),
+            if counted { "+1" } else { "  " },
+            if count.limit.at_most { "of at most " } else { "of at least" },
+            count.limit.value
+        );
+    }
+}
+
+/// A transfer planned as the app does it (see `transfer_plan.rs`).
+fn planner(
+    session: &Session,
+    club: Option<u32>,
+    place: Option<usize>,
+    uid: Option<u32>,
+    anyone: bool,
+    limits_only: bool,
+    most: usize,
+) -> Result<()> {
+    let lists = Lists::read(session, club)?;
+    let club = &lists.club;
+    let started = Instant::now();
+    let rules = session.checked_squad_rules()?;
+    let league = rules.iter().find(|rules| Some(rules.competition.uid) == club.league_uid);
+    let limits = league.map(SquadLimits::of).unwrap_or_default();
+    println!(
+        "{}: {} limits of {} counted, the rules read in {:.2} s",
+        club.name,
+        limits.limits.len(),
+        club.league.as_deref().unwrap_or("no league"),
+        started.elapsed().as_secs_f64()
+    );
+    let squad = session.eleven_squad(club, 0, &lists.players, true)?.squad;
+    if limits_only {
+        let passports: Vec<_> =
+            squad.iter().map(|p| (p.uid, session.passport(p, limits.nation_uid, club.uid))).collect();
+        for (player, (_, passport)) in squad.iter().zip(&passports) {
+            let counted: Vec<&str> =
+                limits.limits.iter().filter(|limit| limit.counts(passport)).map(|limit| limit.name.as_str()).collect();
+            println!(
+                "    {:<26} {:>2}  {:<22} {}",
+                clip(&player.name, 26),
+                player.age.unwrap_or(0),
+                clip(player.nation.as_deref().unwrap_or("-"), 22),
+                counted.join(", ")
+            );
+        }
+        print_limits(&limits.count(&passports, &[]), None);
+        return Ok(());
+    }
+    let Some(tactic) = session.played_tactic(club, 0)? else {
+        println!("no tactic of the first team can be read through the tactics manager");
+        return Ok(());
+    };
+    let buyer = Buyer::new(club, lists.finances);
+    let started = Instant::now();
+    let plan = session.transfer_plan(&tactic, &squad, &buyer, Some(&limits));
+    println!(
+        "{} {}: average fit {:.1}, transfer budget {:?}, wage room {:?}, {} players, in {:.3} s",
+        plan.formation.as_deref().unwrap_or("?"),
+        plan.style.as_deref().unwrap_or(""),
+        plan.average.fit,
+        plan.transfer_budget,
+        plan.wage_room,
+        plan.squad.len(),
+        started.elapsed().as_secs_f64()
+    );
+    let named = |pick: &Option<fmlibre_core::ElevenPick>| {
+        pick.as_ref().map_or_else(|| "nobody".to_owned(), |pick| format!("{} {:.1}", clip(&pick.name, 24), pick.fit))
+    };
+    print_limits(plan.limits.as_deref().unwrap_or_default(), None);
+    let request = PlanRequest {
+        place,
+        within_budget: !anyone,
+        better: !anyone,
+        uids: uid.into_iter().collect(),
+        ..PlanRequest::default()
+    };
+    let started = Instant::now();
+    let slots = &tactic.slots;
+    let at = session.place_plan(
+        &request,
+        slots,
+        &squad,
+        &buyer,
+        &lists.players,
+        &lists.clubs,
+        &lists.human,
+        Some(&limits),
+    )?;
+    println!("place {} in {:.3} s", at.place, started.elapsed().as_secs_f64());
+    for (k, (now, then)) in plan.places.iter().zip(&at.others).enumerate() {
+        let then = if k == at.place { "<- the signing".to_owned() } else { named(then) };
+        println!("  {k:>2}  {:<4} {:<32} {then}", now.place.position.unwrap_or("?"), named(&now.pick));
+    }
+    println!("drops out: {}", named(&at.replaced));
+    for change in &at.moves {
+        println!("moves: {} from {} to {}", change.name, change.from, change.to);
+    }
+    let name = |uid: u32| lists.players.get(uid).map_or("?", |player| player.name.as_str());
+    let spare: Vec<&str> = at.spare.iter().take(6).map(|&uid| name(uid)).collect();
+    println!("least needed: {}", spare.join(", "));
+    println!("{} candidates", at.candidates.len());
+    for c in at.candidates.iter().take(most) {
+        let player = &c.suggestion.fitting.player;
+        let amount = |amount: Option<i64>| amount.map_or_else(|| "-".to_owned(), |amount| amount.to_string());
+        let cheaper: Vec<&str> = c.alternatives.iter().map(|&uid| name(uid)).collect();
+        println!(
+            "  {:<24} {:>2}  fit {:>5.1}  eleven {:.1}  join {:>3}%  fee {:>10}  wage {:>7}  3 years {:>10}  counts {:?}{}{}",
+            clip(&player.name, 24),
+            player.age.unwrap_or(0),
+            c.pick.fit,
+            c.average.fit,
+            c.suggestion.probability,
+            amount(c.suggestion.fee),
+            amount(c.suggestion.wage),
+            amount(c.cost),
+            c.counts.iter().map(|&counts| u8::from(counts)).collect::<Vec<u8>>(),
+            c.better_at.map_or_else(String::new, |place| format!("  better at {place}")),
+            if cheaper.is_empty() { String::new() } else { format!("  cheaper: {}", cheaper.join(", ")) }
+        );
+    }
+    Ok(())
+}
+
+/// The wonderkids, the youth quality or one player's future, as the app shows them (see `wonderkids.rs`).
+fn wonderkids(
+    session: &Session,
+    club: Option<u32>,
+    request: &WonderkidRequest,
+    records: Option<&Path>,
+    youth: bool,
+    future: Option<u32>,
+) -> Result<()> {
+    let lists = Lists::read(session, club)?;
+    let club = &lists.club;
+    let amount = |amount: Option<i64>| amount.map_or_else(|| "-".to_owned(), |amount| amount.to_string());
+    let mut timeline = fmlibre_core::Timeline::new();
+    if let Some(path) = records {
+        timeline = fmlibre_core::Timeline::read(&std::fs::read(path)?).0;
+        // And one of today, as the app takes when it connects; not written to the file.
+        if let Some(today) = session.game_date() {
+            let now = |player: &fmlibre_core::PlayerSummary| (player.uid, fmlibre_core::timeline_values(player, None));
+            timeline.record(today, 0, lists.players.iter().map(now));
+        }
+    }
+    if let Some(uid) = future {
+        let player = lists.players.get(uid).with_context(|| format!("no player with UID {uid}"))?;
+        let started = Instant::now();
+        let values = ValueModel::of(&lists.players, player.woman.unwrap_or(false));
+        println!("the values fitted in {:.3} s", started.elapsed().as_secs_f64());
+        let training = player.club_uid.and_then(|uid| lists.clubs.get(uid)).and_then(|club| session.training(club));
+        let age = session.exact_age(player).context("his age is not known")?;
+        let character = session.character(player).context("his personality cannot be read")?;
+        let lately = session.game_date().and_then(|today| timeline.lately(&[uid], today, &HashMap::new()).remove(&uid));
+        let prospect = Prospect::new(player, age, character, training).after(lately, training);
+        let profile = future_profile(player, &prospect, training, values.as_ref());
+        println!(
+            "{} {age:.2}, ability {} of {}, {character:?}, training {:?}",
+            player.name, player.current_ability, player.potential_ability, profile.training
+        );
+        println!("{:#?}", profile.outlook);
+        let last = profile.years.last().context("no years")?;
+        println!("{:<18} now  low  expected  potential", format!("in {} years", last.years));
+        println!(
+            "{:<18} {:>3}  {:>3}  {:>8}  {:>9}",
+            "ability", profile.now.ability, last.low.ability, last.expected.ability, last.potential.ability
+        );
+        for (i, key) in profile.keys.iter().enumerate() {
+            println!(
+                "{key:<18} {:>3}  {:>3}  {:>8}  {:>9}",
+                profile.now.attributes[i],
+                last.low.attributes[i],
+                last.expected.attributes[i],
+                last.potential.attributes[i]
+            );
+        }
+        for year in &profile.years {
+            println!(
+                "value in {} years: {} / {} / {} (now {})",
+                year.years,
+                amount(year.low.value),
+                amount(year.expected.value),
+                amount(year.potential.value),
+                amount(profile.now.value)
+            );
+        }
+        return Ok(());
+    }
+    if youth {
+        let nationals =
+            fmlibre_core::NationalIndex::new(session.national_teams().map_err(|why| anyhow::anyhow!("{why:?}"))?);
+        let started = Instant::now();
+        let quality = session.youth_quality(club, &lists.players, &lists.clubs, &nationals);
+        println!(
+            "{} nations and {} clubs in {:.3} s",
+            quality.nations.len(),
+            quality.clubs.len(),
+            started.elapsed().as_secs_f64()
+        );
+        for nation in quality.nations.iter().take(15) {
+            let best: Vec<String> = nation.best.iter().map(|t| format!("{} {}", t.name, t.potential)).collect();
+            println!("  {:<28} {:>3}  {:>4}  {}", nation.name, nation.rating, nation.talents, best.join(", "));
+        }
+        for club in quality.clubs.iter().take(15).chain(quality.clubs.iter().filter(|c| c.uid == club.uid)) {
+            let best: Vec<String> = club.best.iter().map(|t| format!("{} {}", t.name, t.potential)).collect();
+            println!(
+                "  {:>4} {:<28} {:>2} {:>2} {:>2}  {:>3}  {}",
+                club.place,
+                clip(&club.name, 28),
+                club.facilities,
+                club.coaching,
+                club.recruitment,
+                club.talents,
+                best.join(", ")
+            );
+        }
+        return Ok(());
+    }
+    let buyer = Buyer::new(club, lists.finances);
+    let started = Instant::now();
+    let kids = session.wonderkids(request, &buyer, &lists.players, &lists.clubs, &timeline, &HashMap::new());
+    println!(
+        "{}: {} wonderkids in {:.3} s, training {:?}",
+        club.name,
+        kids.found,
+        started.elapsed().as_secs_f64(),
+        kids.training
+    );
+    for kid in &kids.players {
+        let years: Vec<String> = kid.outlook.years.iter().map(|y| y.expected.to_string()).collect();
+        println!(
+            "  {:<24} {:>2} {:<4} {:>3}/{:<3} {:>3}%  {}  pace {:?}  peers {:>3}  prof {:>2} det {:>2} inj {:>2}  fee {:>10} price {:?} profit {}  gained {:?} lately {:?} {:?}",
+            clip(&kid.player.name, 24),
+            kid.player.age.unwrap_or(0),
+            kid.position,
+            kid.player.current_ability,
+            kid.player.potential_ability,
+            kid.outlook.chance,
+            years.join(" "),
+            kid.outlook.pace,
+            kid.better_than_peers,
+            kid.character.professionalism,
+            kid.character.determination,
+            kid.character.injury_proneness,
+            amount(kid.fee),
+            kid.price,
+            amount(kid.profit),
+            [kid.gained.three, kid.gained.six, kid.gained.twelve],
+            kid.outlook.recent.map(|recent| (recent.gained, recent.months, recent.points)),
+            kid.arrived.map(|d| format!("{}-{:02}-{:02}", d.year, d.month, d.day))
+        );
     }
     Ok(())
 }

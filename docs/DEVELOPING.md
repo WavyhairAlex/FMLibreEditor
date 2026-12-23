@@ -452,6 +452,14 @@ dated on or after it no longer count. Nothing is recorded without a human manage
 where the checks of the players' values or of their attributes fail. Deleting the file starts the
 records afresh.
 
+The watch lists of a career and their notices are in `watch\<storefront>-<UIDs of the human
+managers>.json` (see `app/src-tauri/src/watching.rs` and `crates/fmlibre-core/src/watch.rs`):
+the lists, the newest 200 notices, and what was last told of each player, so that nothing is told
+twice. The app looks at the lists whenever it takes a record and whenever one of them changes, from
+the players it has read already; a move or a contract it judges only when they were read just then.
+A file that does not read is set aside beside it (`.unreadable-1.json`). Deleting the file deletes
+the lists.
+
 The same file as the freezes (`frozen.json`) keeps the names the editor gave stadiums. The game keeps no stadium names in
 its saves and gives each stadium the name in its database whenever it loads one, so the app
 gives the new names again: on connecting, on a reload, and from its hold, which every 2 s
@@ -545,6 +553,10 @@ fmlibre-probe players "arda guler"                   # search players (accents i
 fmlibre-probe players --position st --max-age 20 --min-pa 170 --sort pa   # wonderkid strikers
 fmlibre-probe players --max-age 21 --export young.csv   # every match to a file, as the app's Export writes it (.json: JSON; --semicolon)
 fmlibre-probe player 7458500                         # everything read for one player
+fmlibre-probe scout --eleven                         # the best and the second eleven for the tactic in use, and the formations
+fmlibre-probe planner --place 8                      # who to sign for a place, with the costs; --uid for one player, --limits for the league's rules
+fmlibre-probe wonderkids --limit 20                  # the young players with the most to come; --youth: the nations and clubs
+fmlibre-probe wonderkids --future 2002105418         # what a player may be in one to five years
 fmlibre-probe staff arteta                           # search staff; staff-member <id> for details; --export FILE as players
 fmlibre-probe clubs tottenham                        # search clubs; club <uid> for details; --export FILE as players
 fmlibre-probe national-teams italia --squad            # a nation's men's and women's teams, and the first one's squad; no writes

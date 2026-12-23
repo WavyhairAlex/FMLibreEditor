@@ -229,10 +229,10 @@ const WONDERKID_ROOM: i16 = 20;
 const SIMILAR_RATING: u8 = 13;
 
 /// How a player's measure at each position is taken: one [`Measure`] per position, for the best role of each.
-struct Measures(Vec<(&'static ScoutPosition, usize, Measure)>);
+pub(crate) struct Measures(Vec<(&'static ScoutPosition, usize, Measure)>);
 
 impl Measures {
-    fn new() -> Result<Self, ScoutError> {
+    pub(crate) fn new() -> Result<Self, ScoutError> {
         SCOUT_POSITIONS
             .iter()
             .map(|position| {
@@ -250,7 +250,7 @@ impl Measures {
     }
 
     /// His measure at the position, when he plays it at all (rated 10 or more).
-    fn of(&self, key: &str, player: &PlayerSummary) -> Option<Measured> {
+    pub(crate) fn of(&self, key: &str, player: &PlayerSummary) -> Option<Measured> {
         let (_, index, measure) = self.get(key)?;
         (player.position_ratings[*index] >= LOWEST_RATING).then(|| measure.of(player)).flatten()
     }
@@ -271,13 +271,13 @@ impl Measures {
 }
 
 /// Where a position key is in the ratings (`crate::POSITIONS` order).
-fn position_index(key: &str) -> Option<usize> {
+pub(crate) fn position_index(key: &str) -> Option<usize> {
     crate::POSITIONS.iter().position(|&k| k == key)
 }
 
 /// The position among [`SCOUT_POSITIONS`] a player plays best: the first of his playable ones that is one, else the
 /// one he is rated highest at (the first of a tie).
-fn best_position(player: &PlayerSummary) -> &'static str {
+pub(crate) fn best_position(player: &PlayerSummary) -> &'static str {
     if let Some(key) = player.positions.iter().find_map(|key| scout_position(key).map(|p| p.key)) {
         return key;
     }
@@ -293,7 +293,7 @@ fn best_position(player: &PlayerSummary) -> &'static str {
 
 /// The positions among [`SCOUT_POSITIONS`] a player plays well (rated 15 or more), best first; the one he plays best
 /// when there is none.
-fn played_positions(player: &PlayerSummary) -> Vec<&'static str> {
+pub(crate) fn played_positions(player: &PlayerSummary) -> Vec<&'static str> {
     let mut out: Vec<&'static str> =
         player.positions.iter().filter_map(|key| scout_position(key).map(|p| p.key)).collect();
     out.dedup();
@@ -304,7 +304,7 @@ fn played_positions(player: &PlayerSummary) -> Vec<&'static str> {
 }
 
 /// The average current ability of the best eleven of `own`.
-fn level_of(own: &[&PlayerSummary]) -> u16 {
+pub(crate) fn level_of(own: &[&PlayerSummary]) -> u16 {
     let mut abilities: Vec<u32> = own.iter().map(|player| u32::from(player.current_ability)).collect();
     abilities.sort_unstable_by(|a, b| b.cmp(a));
     abilities.truncate(11);
@@ -313,7 +313,7 @@ fn level_of(own: &[&PlayerSummary]) -> u16 {
 
 /// Whether the club could sign a player at all: not its own or another human manager's, of its gender, and not a free
 /// agent past 35 (mostly retired).
-fn buyable(player: &PlayerSummary, buyer: &Buyer<'_>, human_clubs: &[u32]) -> bool {
+pub(crate) fn buyable(player: &PlayerSummary, buyer: &Buyer<'_>, human_clubs: &[u32]) -> bool {
     let own = player.club_uid == Some(buyer.club.uid);
     let human = player.club_uid.is_some_and(|club| human_clubs.contains(&club));
     let other_gender = player.woman.is_some_and(|woman| woman != buyer.club.women);
@@ -322,7 +322,7 @@ fn buyable(player: &PlayerSummary, buyer: &Buyer<'_>, human_clubs: &[u32]) -> bo
 }
 
 /// Whether the ages asked for take a player; one whose age is not known is taken.
-fn age_fits(player: &PlayerSummary, min: Option<u16>, max: Option<u16>) -> bool {
+pub(crate) fn age_fits(player: &PlayerSummary, min: Option<u16>, max: Option<u16>) -> bool {
     player.age.is_none_or(|age| min.is_none_or(|min| age >= min) && max.is_none_or(|max| age <= max))
 }
 

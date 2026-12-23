@@ -1,7 +1,8 @@
 // Careers told apart by their save file (#350). The copy the tests run in knows the save's file and goes by its
 // name; a name of the user's own and the mark of a test save show in the status line. A second copy, on a data folder
 // that holds what an earlier version froze for these managers, starts with nothing frozen in this save, offers to
-// continue that career here, and does when asked; Unfreeze all and All to normal then clear it. A third copy, told not
+// continue that career here, and does when asked, with its watch lists beside the one made here meanwhile; Unfreeze
+// all and All to normal then clear it. A third copy, told not
 // to look for the save's file, waits for the user's word before it freezes anything again. Freezes players and speeds
 // one up, in copies of their own, and lets go of all of it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -69,6 +70,11 @@ export async function run({ app, report }) {
   const data = join(app.folder, "career-data");
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, "frozen.json"), JSON.stringify(earlier));
+  // And a watch list of theirs.
+  const watchFile = (save) => join(data, "watch", `${save.replace(/[:@]/g, "-")}.json`);
+  mkdirSync(join(data, "watch"), { recursive: true });
+  const watched = { uid: frozenOne.uid, name: frozenOne.name, added: null, ability: frozenOne.currentAbility, value: null };
+  writeFileSync(watchFile(managers), JSON.stringify({ lists: [{ id: 1, name: "Kept before", players: [watched] }], lastId: 1 }));
   let second;
   try {
     second = await App.start({ exe: app.exe, port: app.port + 2, folder: join(app.folder, "career-second"), env: { FMLIBRE_DATA: data } });
@@ -80,6 +86,10 @@ export async function run({ app, report }) {
       JSON.stringify({ frozen: fresh.frozen, development: fresh.development }));
     report.check("it offers the career kept for these managers before, with what it holds",
       offered?.frozen === 1 && offered.development === 1, JSON.stringify(fresh.earlier));
+
+    const made = await second.must("create_watch_list", { name: "Made here", keeps: null, uids: [spedOne.uid] });
+    report.check("its watch lists are not this save's yet", made.lists.map((list) => list.name).join() === "Made here",
+      made.lists.map((list) => list.name).join(", "));
 
     // The notice under the masthead says so, and Continue makes that career this save's.
     await second.waitFor(NOTICE, "the notice about the career", 20000);
@@ -100,6 +110,12 @@ export async function run({ app, report }) {
     report.check("the career has its freeze and its speed, and nothing more to continue",
       after.frozen === 1 && after.development === 1 && after.earlier.length === 0, JSON.stringify({ frozen: after.frozen, development: after.development }));
     await second.shot("career-continued");
+    const { lists } = await second.must("watch_lists");
+    report.check("its watch lists come with it, before the one made here",
+      JSON.stringify(lists.map((list) => [list.name, list.uids])) ===
+        JSON.stringify([["Kept before", [frozenOne.uid]], ["Made here", [spedOne.uid]]]),
+      lists.map((list) => `${list.name}: ${list.uids.join(" ")}`).join(", "));
+    report.check("and are kept in this save's file alone", existsSync(watchFile(key)) && !existsSync(watchFile(managers)));
 
     // Everything off again, in one go each.
     const unfrozen = await second.must("unfreeze_all");

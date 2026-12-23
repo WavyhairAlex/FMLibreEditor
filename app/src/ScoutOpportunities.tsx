@@ -75,6 +75,7 @@ interface Props {
   onCompare: (ask: CompareAsk) => void;
   onSimilar: (player: PlayerSummary) => void;
   onReport: (ask: ReportAsk) => void;
+  onPlan: (player: PlayerSummary) => void;
   hidden: boolean;
 }
 
@@ -87,6 +88,7 @@ export function ScoutOpportunities({
   onCompare,
   onSimilar,
   onReport,
+  onPlan,
   hidden,
 }: Props) {
   const briefKey = JSON.stringify(brief);
@@ -306,6 +308,7 @@ export function ScoutOpportunities({
                 }),
               onSimilar: () => onSimilar(o.player),
               onReport: () => onReport({ pick: pickOfOpportunity(o) }),
+              onPlan: () => onPlan(o.player),
             })}
           />
         ))}
