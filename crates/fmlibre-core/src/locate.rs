@@ -13,6 +13,9 @@
 //!   [`Manager`]), each as far from the players' array as another build keeps it, or else by searching the plugin's
 //!   writable data for a pointer to the one object of its class (see [`crate::rtti`]).
 //!
+//! The game's save system ([`crate::profile::SaveSystemLayout`]) has no place in the profiles: every build is searched
+//! for it (see [`objects_of`]).
+//!
 //! Only reads memory.
 
 use std::collections::{HashMap, HashSet};
@@ -24,6 +27,7 @@ use crate::date::FmDate;
 use crate::game::Storefront;
 use crate::profile::{BuildProfile, PluginFingerprint, built_in_profiles};
 use crate::retirement::MANAGER_CLASS;
+use crate::rtti::of_class;
 use crate::session::Session;
 
 /// Bytes read at a time.
@@ -366,6 +370,18 @@ fn pointers_to(session: &Session, class: &str) -> Vec<u64> {
         })
         .map(|(rva, _)| rva)
         .collect()
+}
+
+/// The objects of `class` (as written in C++) that the plugin's writable data points at. Each object there is asked for
+/// its class, which takes about a hundredth of a second, where [`pointers_to`] looks for the class in the whole plugin
+/// first.
+pub(crate) fn objects_of(session: &Session, class: &str) -> Vec<u64> {
+    let mut objects = HashSet::new();
+    each_stretch(session, |_, bytes| {
+        let words = bytes.as_chunks::<8>().0.iter().map(|word| u64::from_le_bytes(*word));
+        objects.extend(words.filter(|&word| is_user_pointer(word) && !session.plugin.contains(word)));
+    });
+    of_class(&session.process, &session.plugin, objects, class)
 }
 
 #[cfg(test)]

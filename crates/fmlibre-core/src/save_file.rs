@@ -5,13 +5,22 @@
 //! The game holds the file's path as one of its strings (`C:/Users/.../games/My career.fm`), in what its interface
 //! keeps of its state: nothing the game plugin points at from a fixed place. So it is found by what it is: a string of
 //! the game's (how many hold it, its length, then the text) that ends in `.fm`, in one pass over the game's memory.
-//! On the saves this was read on, those are the only strings of that kind, twice the same path. Where the game holds
-//! none, or the paths of more than one file, the file is not known, and the app asks the user instead.
+//!
+//! The path is there as a setting of the game's, the save it last loaded or saved, and the loaded save's need not be
+//! the only one: another storefront's edition keeps its setting in the same folder, which can name a save this one
+//! never had; a save from the cloud leaves the path of the copy it was read from; and a new game has no file until it
+//! is saved, while the setting still names the save before it. So the game's save system is asked for the name of the
+//! loaded save (see [`LoadedSave`]), and only a path of that name is the save's. Where the save system cannot be read,
+//! a path is taken for the save's if no other save's is there. Where that leaves none, or more than one save, the file
+//! is not known, and the app asks the user instead.
 
+use fmlibre_mem::is_user_pointer;
 use memchr::memmem;
 
+use crate::locate::objects_of;
 use crate::rtti;
 use crate::session::Session;
+use crate::text::read_fm_string;
 
 /// What the path of a save file ends with, and the zero the game ends a string with.
 const ENDING: &[u8] = b".fm\0";
@@ -50,6 +59,15 @@ impl SaveFile {
     }
 }
 
+/// What the game's save system says of the save the game has loaded (see [`crate::profile::SaveSystemLayout`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LoadedSave {
+    /// The name of its file, without `.fm`; a copy's with its mark (`My career (v02)`).
+    Named(String),
+    /// It has no file yet: a new game that has not been saved.
+    NotSaved,
+}
+
 /// `stem` without the ` (v02)`, ` (v03)`... the game ends the name of a rolling save's copies with, however many.
 fn without_copy_marks(stem: &str) -> &str {
     let mut name = stem.trim_end();
@@ -67,12 +85,47 @@ fn without_copy_marks(stem: &str) -> &str {
 }
 
 impl Session {
-    /// The file the game has its save in; none where the game holds no such path (a new game not saved yet, a build
-    /// that keeps it otherwise), or the paths of more than one save. One pass over the game's memory, about half a
-    /// second. Only reads memory.
+    /// The file the game has its save in; none for a new game not saved yet, and where the game holds no path of the
+    /// loaded save, or more than one that could be its. One pass over the game's memory, about half a second. Only
+    /// reads memory.
     pub fn save_file(&self) -> Option<SaveFile> {
+        let loaded = self.loaded_save();
+        if loaded == Some(LoadedSave::NotSaved) {
+            return None;
+        }
         let found = rtti::scan_heap(&self.process, &self.plugin, LONGEST + 8, |_, bytes, lead| paths_in(bytes, lead));
-        one_file(found.ok()?.iter().filter_map(|path| SaveFile::of(path)))
+        file_of(loaded.as_ref(), found.ok()?.iter().filter_map(|path| SaveFile::of(path)))
+    }
+
+    /// What the game's save system says of the save the game has loaded; `None` where the layout does not place it, the
+    /// plugin points at no such object or at several, or the one it points at is not laid out as the layout says. Only
+    /// reads memory.
+    pub fn loaded_save(&self) -> Option<LoadedSave> {
+        let layout = self.layout.save_system.as_ref()?;
+        let [system] = objects_of(self, &layout.class)[..] else {
+            return None;
+        };
+        let folder = self.process.read_u64(system + layout.folder).ok().filter(|&folder| is_user_pointer(folder))?;
+        if rtti::class_of(&self.process, &self.plugin, folder)? != rtti::mangled(&layout.folder_class) {
+            return None;
+        }
+        match self.process.read_u64(system + layout.name).ok()? {
+            0 => Some(LoadedSave::NotSaved),
+            name => read_fm_string(&self.process, name).map(LoadedSave::Named),
+        }
+    }
+}
+
+/// The file of the `loaded` save among `files`, those whose paths the game holds: the one of its name, whichever copy
+/// of the save the name and the path are of. Where the game does not say which save it has loaded, the only one.
+fn file_of(loaded: Option<&LoadedSave>, files: impl Iterator<Item = SaveFile>) -> Option<SaveFile> {
+    match loaded {
+        Some(LoadedSave::Named(name)) => {
+            let name = without_copy_marks(name).to_lowercase();
+            one_file(files.filter(|file| file.name.to_lowercase() == name))
+        }
+        Some(LoadedSave::NotSaved) => None,
+        None => one_file(files),
     }
 }
 
@@ -187,5 +240,28 @@ mod tests {
         let copy = PATH.replace(".fm", " (v02).fm");
         assert_eq!(files(&[&copy, PATH, &copy]).map(|file| file.path), Some(PATH.to_owned()));
         assert_eq!(files(&[PATH, "C:/games/Another.fm"]), None);
+    }
+
+    #[test]
+    fn the_loaded_save_is_told_from_the_others_by_its_name() {
+        let file = |loaded: Option<LoadedSave>, paths: &[&str]| {
+            file_of(loaded.as_ref(), paths.iter().filter_map(|path| SaveFile::of(path))).map(|file| file.path)
+        };
+        let named = |name: &str| Some(LoadedSave::Named(name.to_owned()));
+        let (other, cloud) = ("C:/games/Another.fm", "C:/Users/someone/AppData/Local/Temporary/Lisbon cloud (v03).fm");
+        // Its own path, whatever other saves' are there; a save from the cloud by the path of its local copy.
+        assert_eq!(file(named("Lisbon - year 3"), &[other, PATH, cloud, PATH]).as_deref(), Some(PATH));
+        assert_eq!(file(named("Lisbon cloud (v03)"), &[other, PATH, cloud]).as_deref(), Some(cloud));
+        // Whichever copy of the save each is of, and whatever the case.
+        assert_eq!(file(named("lisbon - Year 3 (v02)"), &[other, PATH]).as_deref(), Some(PATH));
+        assert_eq!(file(named("Lisbon cloud"), &[other, cloud]).as_deref(), Some(cloud));
+        // Another save's path is never taken for it, not even the only one: not for a save whose own is not there, nor
+        // for a new game. Nor is a guess made between two folders' saves of the same name.
+        assert_eq!(file(named("Lisbon"), &[PATH]), None);
+        assert_eq!(file(Some(LoadedSave::NotSaved), &[PATH]), None);
+        assert_eq!(file(named("Lisbon - year 3"), &[PATH, "D:/elsewhere/Lisbon - year 3.fm"]), None);
+        // Where the game does not say, the only save there is.
+        assert_eq!(file(None, &[PATH, PATH]).as_deref(), Some(PATH));
+        assert_eq!(file(None, &[PATH, other]), None);
     }
 }

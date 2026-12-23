@@ -184,6 +184,10 @@ For a build without one, or where a place a profile names does not check out, th
   tactics read, the same way: the one object of `TACTICS_MANAGER` and of `TRAINING_MANAGER`. On Game Pass 0.9.2562.0
   without its profile the guess held the first (0xD218 before the players pair, as in 0.9.2524.0) and the search found
   the second, 8 bytes off the distance 0.9.2524.0 keeps it at.
+- **The name of the loaded save**, which tells its file from other saves' (`docs/recon/fm27-save-file.md`), has no place
+  in the profiles: every build is searched for a pointer to the one object of the class `SAVE_SYSTEM`, in about a
+  hundredth of a second. `fmlibre-probe save-file` prints it. Where the object is not found, or is laid out otherwise,
+  the editor goes by the paths of saves in the game's memory alone.
 
 With those, and the object layout of the newest build (see below), a build that keeps the layout of the last one shows
 ages, planned retirements, club finances and the tactic in use as before. What stays different for such a build:
@@ -544,6 +548,7 @@ fmlibre-probe calibrate                              # identify the build; locat
 fmlibre-probe health                                 # the checks the editor makes before it writes, and what each found
 fmlibre-probe diagnostics                            # what the app's Copy diagnostics copies: no names or paths
 fmlibre-probe profile                                # a build profile for this build, looked for as for a new build
+fmlibre-probe save-file                              # the name of the loaded save, and the file it is in
 fmlibre-probe players "arda guler"                   # search players (accents ignored), best first
 fmlibre-probe players --position st --max-age 20 --min-pa 170 --sort pa   # wonderkid strikers
 fmlibre-probe players --max-age 21 --export young.csv   # every match to a file, as the app's Export writes it (.json: JSON; --semicolon)
