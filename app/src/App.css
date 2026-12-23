@@ -1037,6 +1037,11 @@ dd,
   animation: toast-in var(--motion-toast) var(--ease-out);
 }
 
+/* The word of new notices comes by itself: it lies under a dialog, whose buttons it would cover. */
+.watch-toast[data-news] {
+  z-index: 90;
+}
+
 .written-notice button {
   min-height: 0;
   padding: 3px 10px;
@@ -3315,7 +3320,8 @@ input::placeholder {
   stroke-linecap: round;
 }
 
-/* The menu of a profile's head: three dots, filled; lit while its menu is open. */
+/* An icon of filled shapes: three dots. */
+.icon-button svg.filled,
 .profile-more svg {
   fill: currentColor;
   stroke: none;
@@ -7248,8 +7254,7 @@ button.destroy[aria-disabled="true"]:hover {
   stroke-linejoin: round;
 }
 
-/* Scouting: an assistant scout. A header with the club's figures, three sections under it: transfer advice (a brief
-   on the left, the advice beside it), squad depth (the lines laid out like a pitch) and players to let go. */
+/* Scouting: an assistant scout. A header with the club's figures, and under it the sections in their groups. */
 .workspace.scouting {
   min-width: 0;
 }
@@ -7281,13 +7286,16 @@ button.destroy[aria-disabled="true"]:hover {
   font-weight: 700;
 }
 
+/* One line: a window without room for all of them drops the last. */
 .scout-figures {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  gap: 4px 26px;
+  gap: 26px;
+  height: 2.9em;
   min-width: 0;
   margin: 0;
+  overflow: hidden;
 }
 
 .scout-figures dt {
@@ -7305,16 +7313,76 @@ button.destroy[aria-disabled="true"]:hover {
   font-weight: 680;
 }
 
-/* The three sections: tabs on a hairline, the open one underlined in ink. */
+/* More foreigners than the league allows. */
+.scout-figures [data-bad] dd {
+  color: var(--danger);
+}
+
+/* The formation after the club's name. */
+.scout-formation {
+  align-self: center;
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The groups and the sections of the one that is open, in one row on a hairline where both fit: the groups as tabs, the
+   open one underlined in ink; after a rule, its sections as a quieter row of buttons, the one on show in reverse. */
 .scout-subtabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 0 var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
-.scout-subtabs button,
-.scout-subtabs button:hover:not(:disabled) {
+.scout-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.scout-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 0 4px var(--space-3);
+  border-left: 1px solid var(--border);
+}
+
+.scout-sections button,
+.scout-sections button:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.scout-sections button:hover:not(:disabled, [aria-selected="true"]) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.scout-sections button[aria-selected="true"],
+.scout-sections button[aria-selected="true"]:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.scout-sections button[aria-selected="true"] .scout-badge {
+  background: color-mix(in srgb, var(--on-accent) 20%, transparent);
+  color: inherit;
+}
+
+.scout-groups button,
+.scout-groups button:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -7328,13 +7396,13 @@ button.destroy[aria-disabled="true"]:hover {
   color: var(--muted);
 }
 
-.scout-subtabs button:hover:not(:disabled, [aria-selected="true"]) {
+.scout-groups button:hover:not(:disabled, [aria-pressed="true"]) {
   background: var(--hover);
   color: var(--text);
 }
 
-.scout-subtabs button[aria-selected="true"],
-.scout-subtabs button[aria-selected="true"]:hover:not(:disabled) {
+.scout-groups button[aria-pressed="true"],
+.scout-groups button[aria-pressed="true"]:hover:not(:disabled) {
   border-bottom-color: var(--text);
   background: transparent;
   color: var(--text);
@@ -7356,8 +7424,13 @@ button.destroy[aria-disabled="true"]:hover {
 .scout-panel {
   flex: 1;
   min-height: 0;
-  padding-top: 14px;
   overflow: auto;
+}
+
+/* On the sections rather than on the panel that scrolls: a table's head sticks to the panel's edge, with nothing of
+   the rows showing over it. */
+.scout-panel > * {
+  padding-top: 14px;
 }
 
 .scout-panel > :is(.scout-depth, .scout-departures) {
@@ -7885,14 +7958,18 @@ button.destroy[aria-disabled="true"]:hover {
 .scout-bar > span {
   display: block;
   height: 100%;
+  background: var(--tier-1);
+}
+
+.scout-bar > span[data-band="2"] {
   background: var(--tier-2);
 }
 
-.scout-bar > span.ok {
+.scout-bar > span[data-band="3"] {
   background: var(--tier-3);
 }
 
-.scout-bar > span.good {
+.scout-bar > span[data-band="4"] {
   background: var(--tier-4);
 }
 
@@ -7937,6 +8014,13 @@ button.destroy[aria-disabled="true"]:hover {
 .scout-recommend .scout-reasons {
   width: 0;
   min-width: 100%;
+}
+
+/* Beside the brief, a window of the usual width has little room for the columns up to the notes. */
+@media (max-width: 1420px) {
+  .scout-results > .scout-grid :is(td, th) {
+    padding-inline: 5px;
+  }
 }
 
 .scout-reason {
@@ -8268,8 +8352,8 @@ button.destroy[aria-disabled="true"]:hover {
   gap: 14px;
 }
 
-.scout-youth .link-button,
-.scout-youth .link-button:hover:not(:disabled) {
+:is(.scout-main, .watch-dialog) .link-button,
+:is(.scout-main, .watch-dialog) .link-button:hover:not(:disabled) {
   min-height: 0;
   padding: 0;
   border: 0;
@@ -8519,6 +8603,27 @@ button.destroy[aria-disabled="true"]:hover {
 .scout-row-actions .icon-button svg {
   width: 16px;
   height: 16px;
+}
+
+/* Beside the brief the advice has less room than the four of them take: a narrower window shows fewer, and the menu
+   holds them all. */
+@media (max-width: 1500px) {
+  .scout-results .scout-row-actions .icon-button[data-action="report"] {
+    display: none;
+  }
+}
+
+@media (max-width: 1360px) {
+  .scout-results .scout-row-actions .icon-button[data-action="similar"] {
+    display: none;
+  }
+}
+
+/* A narrow window has room for the menu alone. */
+@media (max-width: 1100px) {
+  .scout-row-actions .icon-button[data-action]:not([data-action="more"]) {
+    display: none;
+  }
 }
 
 .scout-grid tbody tr:is(:hover, :focus-within) .scout-row-actions .icon-button,
@@ -9016,93 +9121,6 @@ button.destroy[aria-disabled="true"]:hover {
   line-height: 1.3;
 }
 
-/* Best XI: the places of the tactic where their positions are, two of one position side by side. */
-.scout-big-pitch.scout-eleven-pitch {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(6, auto);
-  width: min(760px, 100%);
-}
-
-.scout-eleven-cell {
-  display: flex;
-  align-self: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.scout-eleven-place {
-  position: relative;
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  max-width: 190px;
-  padding: 6px 8px 7px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-  font-size: 12.5px;
-}
-
-.scout-eleven-place[data-empty="true"] {
-  border-style: dashed;
-}
-
-.scout-eleven-roles {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.scout-eleven-first,
-.scout-eleven-second {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.scout-eleven-first .value {
-  font-weight: 680;
-}
-
-.scout-eleven-second {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.scout-eleven-name {
-  min-width: 0;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.scout-eleven-second .name-link {
-  color: inherit;
-}
-
-.scout-eleven-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  margin-top: 10px;
-}
-
-.scout-eleven-total {
-  font-weight: 680;
-  font-variant-numeric: tabular-nums;
-}
-
 .scout-line-detail {
   flex: 1;
   min-width: 280px;
@@ -9335,6 +9353,1162 @@ button.destroy[aria-disabled="true"]:hover {
   font-size: 12.5px;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* The transfer planner and the best eleven: a pitch, and beside it what the place picked on it holds. */
+.planner {
+  display: grid;
+  grid-template-columns: minmax(330px, 420px) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-5);
+  align-items: start;
+  padding-bottom: 18px;
+}
+
+.planner[hidden] {
+  display: none;
+}
+
+.planner-side {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.planner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--space-3);
+  min-height: 32px;
+}
+
+.planner-head h3,
+.planner-after h3,
+.tactic-formations h3,
+.tactic-rotation h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.planner-head .link-button {
+  margin-left: var(--space-3);
+  font-weight: 400;
+}
+
+/* The roles of the place, after its name. */
+.planner-roles {
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.planner-eleven > .tactic-pitch {
+  margin-top: var(--space-2);
+}
+
+/* The eleven places on the pitch: a circle with the fit, the name under it. */
+.scout-big-pitch.tactic-pitch {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(72px, auto));
+  gap: 4px 2px;
+  width: 100%;
+  padding: 12px 6px;
+}
+
+.tactic-pitch-cell {
+  display: flex;
+  align-self: center;
+  justify-content: space-evenly;
+  min-width: 0;
+}
+
+.tactic-spot,
+.tactic-spot:is(:hover, :disabled) {
+  position: relative;
+  display: flex;
+  flex: 0 1 96px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  line-height: 1.2;
+  opacity: 1;
+}
+
+.tactic-spot-fit {
+  --band: var(--muted);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--band);
+  color: var(--on-tier);
+  font-size: 14px;
+  font-stretch: 94%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.tactic-spot-fit[data-band="1"] {
+  --band: var(--tier-1);
+}
+
+.tactic-spot-fit[data-band="2"] {
+  --band: var(--tier-2);
+}
+
+.tactic-spot-fit[data-band="3"] {
+  --band: var(--tier-3);
+}
+
+.tactic-spot-fit[data-band="4"] {
+  --band: var(--tier-4);
+}
+
+.tactic-spot-name {
+  max-width: 100%;
+  padding: 1px 5px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  font-size: 11.5px;
+  font-stretch: 94%;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tactic-spot-place {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.3px;
+}
+
+.tactic-spot[data-empty] .tactic-spot-fit {
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--muted);
+}
+
+.tactic-spot[data-empty] .tactic-spot-name {
+  color: var(--muted);
+}
+
+.tactic-spot:hover:not(:disabled) .tactic-spot-fit {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 35%, transparent);
+}
+
+/* The place picked: in reverse, with a ring around its circle. */
+.tactic-spot[aria-pressed="true"] .tactic-spot-fit {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--accent);
+}
+
+.tactic-spot[aria-pressed="true"] .tactic-spot-name {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The signing being planned: the highlighter, as every change not made yet. */
+.tactic-spot[data-planned] :is(.tactic-spot-fit, .tactic-spot-name) {
+  background: var(--pending-soft);
+  color: var(--on-pending);
+}
+
+/* Whom to sign: the list scrolls by itself, so that what the one picked changes stays in sight under it. */
+.planner .scout-filterbar {
+  align-items: center;
+  margin: 0;
+}
+
+.planner .scout-filterbar .scout-check {
+  margin: 0;
+}
+
+.planner-age input {
+  width: 58px;
+  height: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.planner-filters .scout-picker-box {
+  flex: 1 1 170px;
+  max-width: 240px;
+}
+
+.planner-filters .scout-picker-box input {
+  min-height: 30px;
+}
+
+.planner-filters .scout-picker-list {
+  left: auto;
+  width: max(100%, 300px);
+}
+
+.planner-empty {
+  margin: 0;
+  padding: var(--space-5) 0;
+}
+
+.planner-list {
+  max-height: clamp(186px, 30vh, 420px);
+  overflow: auto;
+  border-block: 1px solid var(--border);
+}
+
+/* The names take what the other columns leave, and are cut short rather than push them out. */
+:is(.planner-grid, .tactic-grid, .wonderkid-grid, .quality-grid, .watch-grid) td.col-name {
+  width: 40%;
+  min-width: 170px;
+  max-width: 0;
+  white-space: nowrap;
+}
+
+.planner-grid td.col-name {
+  width: 100%;
+}
+
+.tactic-grid td.col-name {
+  width: 28%;
+  min-width: 120px;
+}
+
+:is(.planner-grid, .tactic-grid, .wonderkid-grid, .quality-grid, .watch-grid) td.col-name .name-link {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scout-grid.planner-grid tbody tr {
+  cursor: pointer;
+}
+
+.planner-grid .planner-col-pick {
+  width: 26px;
+  padding-right: 0;
+}
+
+.planner-grid input[type="radio"] {
+  display: block;
+  margin: 0;
+}
+
+/* Age, passport and club under a player's name, on one line. */
+.planner-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.planner-sub > :not(.scout-club-line) {
+  flex: none;
+}
+
+.planner-sub .scout-club-line {
+  min-width: 0;
+}
+
+.planner-grid tbody tr.selected .scout-bar {
+  background: color-mix(in srgb, var(--on-accent) 25%, transparent);
+}
+
+.planner-grid tbody tr.selected :is(.scout-probability, .scout-club-line, .scout-row-actions .icon-button) {
+  color: var(--on-accent);
+}
+
+.planner-grid tbody tr.selected .scout-row-actions .icon-button:hover {
+  background: color-mix(in srgb, var(--on-accent) 18%, transparent);
+}
+
+@container (max-width: 640px) {
+  .planner-grid .planner-col-chance {
+    display: none;
+  }
+}
+
+@container (max-width: 560px) {
+  .planner-grid :is(.planner-col-cost, .planner-col-gain) {
+    display: none;
+  }
+}
+
+/* What the signing changes: a list of facts, a row that breaks a budget or a limit in red. */
+.planner-after {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.planner-after header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+}
+
+.planner-after header p {
+  margin: 0;
+}
+
+.planner-after dl {
+  display: grid;
+  margin: 0;
+}
+
+/* The facts on the left, and what to do about them beside them where there is room. */
+.planner-answers {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@container (min-width: 620px) {
+  .planner-after {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-5);
+  }
+
+  .planner-after header {
+    grid-column: 1 / -1;
+  }
+}
+
+.planner-after dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 26px;
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+}
+
+.planner-after dl > div:first-child {
+  border-top: 0;
+}
+
+.planner-after dt {
+  color: var(--muted);
+}
+
+.planner-after dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 680;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.planner-after dl > .quiet {
+  min-height: 0;
+  padding: 0 0 4px;
+  border-top: 0;
+  font-size: 12.5px;
+}
+
+.planner-after .quiet dd {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.planner-after [data-bad] dd,
+.planner-warning {
+  color: var(--danger);
+}
+
+.planner-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.planner-offer .scout-field {
+  flex: 1 1 120px;
+  margin: 0;
+}
+
+.planner-offer .scout-note {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.planner-line,
+.planner-eleven .scout-note,
+.planner-side > .scout-note {
+  margin: 0;
+}
+
+.planner-eleven .scout-note {
+  margin-top: var(--space-2);
+}
+
+.planner-warning {
+  font-weight: 650;
+}
+
+.planner-leave {
+  display: grid;
+}
+
+.planner-cheaper h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* The best eleven: how well it fits, under the pitch, each figure a switch of what the pitch shows. */
+.tactic-phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.tactic-phases button,
+.tactic-phases button:hover:not(:disabled) {
+  display: grid;
+  justify-items: start;
+  gap: 1px;
+  min-height: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+
+.tactic-phases button span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tactic-phases button strong {
+  font-size: 17px;
+  font-stretch: 94%;
+  font-variant-numeric: tabular-nums;
+}
+
+.tactic-phases button:hover:not(:disabled, [aria-pressed="true"]) {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+
+.tactic-phases button[aria-pressed="true"],
+.tactic-phases button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tactic-phases button[aria-pressed="true"] span {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.tactic-foot {
+  margin-top: var(--space-2);
+}
+
+.tactic-foot p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.tactic .planner-side {
+  gap: var(--space-5);
+}
+
+.tactic-grid {
+  width: 100%;
+}
+
+.tactic-name {
+  font-weight: 700;
+}
+
+.tactic-plays {
+  font-weight: 650;
+}
+
+.tactic-grid :is(.tactic-raises, .tactic-roles) {
+  font-size: 12.5px;
+  white-space: normal;
+}
+
+.tactic-raises > span {
+  display: inline-block;
+  margin-right: 10px;
+  white-space: nowrap;
+}
+
+.tactic-raises .muted {
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 640px) {
+  .tactic-raises > span:nth-child(n + 3),
+  .tactic-col-phase {
+    display: none;
+  }
+
+  .tactic-grid th {
+    white-space: normal;
+  }
+
+  .tactic-grid :is(td, th) {
+    padding-inline: 6px;
+  }
+
+  .tactic-grid td.col-name {
+    min-width: 100px;
+  }
+
+  .tactic-grid .tactic-col-plays {
+    white-space: normal;
+  }
+}
+
+.tactic-formations p {
+  margin: 2px 0 var(--space-2);
+}
+
+.tactic-formations ol,
+.tactic-rotation ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 6px var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tactic-formations li button,
+.tactic-formations li button:hover:not(:disabled) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-2);
+  width: 100%;
+  min-height: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.tactic-formations li button:hover:not(:disabled, [aria-pressed="true"]) {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+
+.tactic-formations li button[aria-pressed="true"],
+.tactic-formations li button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tactic-formations button[aria-pressed="true"] :is(.tag, .muted) {
+  color: inherit;
+}
+
+.tactic-formation-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.tactic-formation-second {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+
+.tactic-rotation ul {
+  margin-top: var(--space-2);
+}
+
+.tactic-rotation li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 28px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.tactic-rotation li > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Wonderkids. */
+.scout-wonderkids[hidden],
+.scout-quality[hidden] {
+  display: none;
+}
+
+.scout-panel > :is(.scout-wonderkids, .scout-quality, .scout-watch) {
+  padding-bottom: 18px;
+}
+
+:is(.scout-wonderkids, .scout-quality) .scout-grid,
+.watch-grid {
+  width: 100%;
+}
+
+.wonderkid-club,
+.wonderkid-club:hover:not(:disabled) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--field);
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+
+.wonderkid-club:hover:not(:disabled) {
+  border-color: var(--text);
+}
+
+.wonderkid-weigh {
+  min-height: 28px;
+  padding: 2px 12px;
+  font-size: 13px;
+}
+
+.wonderkid-grid .wonderkid-col-tick {
+  width: 26px;
+  padding-right: 0;
+}
+
+.wonderkid-grid input[type="checkbox"] {
+  display: block;
+  margin: 0;
+}
+
+.wonderkid-grid tbody tr.wonderkid-ticked td {
+  background: var(--accent-faint);
+}
+
+:is(.wonderkid-grid, .watch-grid, .quality-grid) span.sub {
+  display: block;
+}
+
+.wonderkid-main {
+  font-variant-numeric: tabular-nums;
+  font-weight: 680;
+}
+
+.wonderkid-character > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 150px;
+  font-size: 12.5px;
+}
+
+.wonderkid-character b {
+  font-variant-numeric: tabular-nums;
+}
+
+.wonderkid-grid :is(.wonderkid-col-gained, .wonderkid-gained) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wonderkid-grid .sub.wonderkid-short,
+.wonderkid-grid .wonderkid-short {
+  display: none;
+}
+
+/* In a narrow window figures stand for words, the growth of the last months goes under the pace, and what he may be
+ * worth is left out. */
+@media (max-width: 1100px) {
+  .wonderkid-grid .wonderkid-col-gained,
+  .wonderkid-grid .sub.wonderkid-words,
+  .wonderkid-grid .wonderkid-words {
+    display: none;
+  }
+
+  .wonderkid-grid .wonderkid-short {
+    display: inline;
+  }
+
+  .wonderkid-grid th {
+    white-space: normal;
+  }
+
+  .wonderkid-grid .sub.wonderkid-short {
+    display: block;
+  }
+
+  .wonderkid-grid :is(td, th) {
+    padding-inline: 6px;
+  }
+}
+
+[data-risk="low"] {
+  color: var(--tier-4);
+}
+
+[data-risk="high"] {
+  color: var(--tier-1);
+  font-weight: 650;
+}
+
+.wonderkid-grid .sub[data-price="low"] {
+  color: var(--tier-4);
+}
+
+.wonderkid-grid .sub[data-price="high"] {
+  color: var(--tier-1);
+}
+
+/* Up to three of them side by side: what the figures say, in words, over the table. */
+.prospects-verdict {
+  margin-bottom: var(--space-3);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.prospects-verdict p {
+  margin: 0 0 var(--space-1);
+}
+
+.prospects .compare-figure + .sub {
+  margin-left: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.prospects .outlook-chart {
+  width: 300px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.outlook-end {
+  fill: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.progress-line circle[data-picked] {
+  fill: var(--line);
+}
+
+/* Youth quality: the user's own nation and club stand out. */
+.quality-grid tr[data-own] td {
+  background: var(--accent-faint);
+  font-weight: 680;
+}
+
+.scout-bar > span.quality-bar {
+  background: var(--text);
+}
+
+.quality-best > span {
+  display: inline-block;
+  margin-right: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.scout-grid td.quality-best {
+  min-width: 260px;
+  white-space: normal;
+}
+
+.quality-grid td.col-name {
+  width: 24%;
+}
+
+/* Watch lists: the notices and the lists on the left, the one picked beside them. */
+.scout-watch {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.watch-nav {
+  position: sticky;
+  top: 14px;
+  display: grid;
+  gap: 2px;
+}
+
+.watch-nav h3 {
+  margin: var(--space-3) 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-stretch: 96%;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.watch-nav button,
+.watch-nav button:hover:not(:disabled) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 8px 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.watch-nav button > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.watch-nav button:hover:not(:disabled, [aria-pressed="true"]) {
+  background: var(--hover);
+}
+
+.watch-nav button[aria-pressed="true"],
+.watch-nav button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.watch-nav button[aria-pressed="true"] .scout-badge {
+  background: color-mix(in srgb, var(--on-accent) 20%, transparent);
+  color: inherit;
+}
+
+.watch-nav .watch-new,
+.watch-nav .watch-new:hover:not(:disabled) {
+  justify-content: center;
+  margin-top: var(--space-2);
+  border: 1px solid var(--border-strong);
+}
+
+/* What is not read yet: in reverse, wherever it is counted. */
+.scout-badge.watch-unread {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.watch-side {
+  min-width: 0;
+}
+
+.watch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--space-3);
+  min-height: 32px;
+  margin-bottom: var(--space-2);
+}
+
+.watch-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.watch-tools {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.watch-grid td.scout-col-actions {
+  text-align: right;
+}
+
+.watch-rename {
+  display: flex;
+  flex: 1 1 240px;
+  gap: var(--space-2);
+  max-width: 420px;
+}
+
+.watch-rename input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.watch-add {
+  max-width: 340px;
+  margin-bottom: var(--space-3);
+}
+
+.watch-kept {
+  margin: 0 0 var(--space-3);
+}
+
+.watch-empty {
+  padding: 28px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.watch-empty p {
+  margin: 0;
+}
+
+.watch-notices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watch-notices > li {
+  padding: 10px 0 10px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.watch-notices > li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.watch-notice-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+}
+
+.watch-notice-head strong {
+  font-weight: 600;
+}
+
+/* One not read yet: bold, with a dot before it. */
+.watch-notices > li[data-unread] strong {
+  font-weight: 750;
+}
+
+.watch-notices > li[data-unread] .watch-notice-head::before {
+  position: absolute;
+  top: 0.45em;
+  left: -14px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text);
+  content: "";
+}
+
+.watch-read,
+.watch-read:hover:not(:disabled) {
+  min-height: 24px;
+  margin-left: auto;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.watch-read:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.watch-notice-players {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+
+.watch-notice-players > span {
+  display: inline-block;
+  margin-right: 14px;
+}
+
+/* The dialog that makes a list: what fills it, its name, and names to start from. */
+.watch-fills {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.watch-fills legend {
+  margin-bottom: 2px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.watch-club {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0;
+  font-weight: 650;
+}
+
+/* The button of a profile that puts the player in the watch lists: in ink while he is in one. */
+.watch-button[data-on] {
+  color: var(--text);
+}
+
+/* The tick of an item that is on, at the end of its line. */
+.squad-menu button[role="menuitemcheckbox"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.row-menu-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A player in one to five years, in his Development tab: the course he is expected to take, and beside it, where there
+   is room, what he is then. */
+.future {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+  gap: var(--space-4) var(--space-6);
+  align-items: start;
+}
+
+.future-course > * + *,
+.future-table > * + * {
+  margin-top: var(--space-3);
+}
+
+.future .future-warning {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.future-course .outlook-chart {
+  max-width: 480px;
+}
+
+.future-summary {
+  max-width: 480px;
+  margin-bottom: 0;
+  line-height: 1.55;
+}
+
+.future-summary > span {
+  white-space: nowrap;
+}
+
+.future-grid {
+  width: 100%;
+}
+
+.future-grid th[scope="row"] {
+  color: var(--text);
+  font-size: 13px;
+  font-stretch: 100%;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+
+/* Only the head of the columns stays in view; the names of the rows go with them. */
+.future-grid tbody th {
+  position: static;
+}
+
+.future-grid :is(td, tbody th) {
+  height: 28px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.future-grid tbody tr {
+  cursor: default;
+}
+
+.future-grid td {
+  font-variant-numeric: tabular-nums;
+}
+
+.future-grid th.future-group {
+  padding-top: var(--space-3);
+  text-align: left;
+}
+
+.future-grid [data-column="expected"] {
+  background: linear-gradient(var(--accent-faint), var(--accent-faint)), var(--bg);
+}
+
+.future-grid td[data-same] {
+  opacity: 0.45;
+}
+
+.future-grid .trend {
+  margin-right: 4px;
+  font-size: 8.5px;
+}
+
+.future-grid .trend.good {
+  color: var(--tier-4);
+}
+
+.future-grid .trend.bad {
+  color: var(--tier-1);
 }
 
 /* The club's Stadium tab: one column, as wide as a list of facts reads well. */

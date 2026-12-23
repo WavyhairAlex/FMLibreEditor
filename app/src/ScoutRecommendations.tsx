@@ -215,6 +215,7 @@ interface Props {
   onCompare: (ask: CompareAsk) => void;
   onSimilar: (player: PlayerSummary) => void;
   onReport: (ask: ReportAsk) => void;
+  onPlan: (player: PlayerSummary) => void;
   hidden: boolean;
 }
 
@@ -227,6 +228,7 @@ export function ScoutRecommendations({
   onCompare,
   onSimilar,
   onReport,
+  onPlan,
   hidden,
 }: Props) {
   const position = overview.positions.find((p) => p.key === brief.position);
@@ -269,14 +271,25 @@ export function ScoutRecommendations({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
+  // What was found last: the same ask of the same game is not made again when the section is shown again.
+  const askedFor = useRef<readonly unknown[]>([]);
   useEffect(() => {
+    if (hidden) {
+      return;
+    }
+    const asked = [requestKey, overview, version];
     const mine = ++seq.current;
-    setSearching(true);
+    const known = asked.every((part, i) => part === askedFor.current[i]);
+    setSearching(!known);
+    if (known) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       scoutingSuggest(request).then(
         (found) => {
           // An answer to a request that has been replaced since is of no use.
           if (mine === seq.current) {
+            askedFor.current = asked;
             setResult(found);
             setError(null);
             setSearching(false);
@@ -284,6 +297,7 @@ export function ScoutRecommendations({
         },
         (e) => {
           if (mine === seq.current) {
+            askedFor.current = [];
             setResult(null);
             setError(describeError(e));
             setSearching(false);
@@ -294,7 +308,7 @@ export function ScoutRecommendations({
     return () => window.clearTimeout(timer);
     // `requestKey` stands for `request`, which is a new object whenever the brief is set again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey, overview, version]);
+  }, [requestKey, overview, version, hidden]);
 
   // The table's order: the scout's own until a column is picked; a new brief goes back to it.
   const [order, setOrder] = useState<ColumnOrder<AdviceSort>>(SCOUT_ORDER);
@@ -546,6 +560,7 @@ export function ScoutRecommendations({
                           }),
                         onSimilar: () => onSimilar(suggestion.player),
                         onReport: () => onReport({ pick: pickOf(suggestion) }),
+                        onPlan: () => onPlan(suggestion.player),
                       }}
                     />
                   );
@@ -701,7 +716,7 @@ function SuggestionRow({
         </div>
       </td>
       <td className="scout-col-actions">
-        <RowActions name={s.player.name} {...actions} />
+        <RowActions player={s.player} {...actions} />
       </td>
     </tr>
   );

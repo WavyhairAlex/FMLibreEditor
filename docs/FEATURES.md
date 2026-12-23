@@ -54,10 +54,7 @@ The game shows a change once you press **Continue** in FM.
   commands. The tabs (Ctrl+1 to 7), the list's search (Ctrl+F), Edit (Ctrl+E), Apply (Ctrl+S)
   and Reload data (Ctrl+R) have shortcuts too, with ⌘ on macOS. **Keyboard shortcuts…** in the
   settings lists them and lets you change each.
-- In Scouting, **Best XI** (in Squad depth) puts your players on the eleven places of the
-  tactic you play, by how well each fits the place's two roles, with a second choice for each;
-  Transfer advice then has a **Gain** column: how much the best XI would gain with that player.
-  A player's Tactics tab lists his fit for every role of the lines he can play, and which
+- A player's Tactics tab lists his fit for every role of the lines he can play, and which
   attributes each role leans on.
 - See each nation's men's and women's national team in the Clubs tab (its **National teams**
   switch), with the players the game lists for its senior team. On Windows and Apple silicon
@@ -74,6 +71,43 @@ The game shows a change once you press **Continue** in FM.
   **Wages** in the settings. The lists, the filters, the profiles and every edit follow it.
 
 ![The player list and a player's profile](images/players.png)
+
+## Scout and plan
+
+The Scouting tab looks at the game and writes nothing to it. Its fits, fees, chances and
+futures are the editor's own estimates, not figures of the game, and it says so where it
+shows them.
+
+- **Transfer planner**: pick a place on the pitch and see who could be signed for it, then what
+  a signing does before you make it: whom he replaces, how well he fits the place with the ball
+  and without it, what the eleven gains, the transfer budget and the wage room left, his cost
+  over three years, and who is nearly as good for less. Type a fee and a wage of your own to see
+  what they change. Where your league limits the squad, such as the foreign players it may
+  register, he is counted, and you try whom to leave out for him.
+- **Best XI** for the tactic you play: the best and the second eleven on the pitch, in and out of
+  possession or both together, who can play each place in order, the attributes that would raise
+  each one's fit, the rotation, and which formations suit the squad best.
+- **Transfer advice** for a place, with a **Gain** column: how much the best XI would gain with that
+  player. **Opportunities**: contracts running out, release clauses, unhappy and listed players.
+  **Similar players**, the squad's depth line by line, and who could leave.
+- **Wonderkids**: how likely a youngster is to reach his potential, how fast he grows against
+  others like him, what he gained over 3, 6 and 12 months, his character and injury risk, how good
+  he is for his age, his price against his potential and the profit a sale might bring. Weigh two or
+  three side by side: which one is likelier to be the better player, and why (a potential of 185 with
+  a professionalism of 6 is the riskier one beside 172 with 18).
+- **Youth quality**: the nations by the game's own youth rating and the clubs by their youth
+  facilities, coaching and recruitment, with their best talents. **Youth intake** lists what a club's
+  own intakes brought.
+- **Watch lists**: as many as you like, filled from a player's profile or a row's menu, or kept by the
+  app: your players out on loan, contracts that end within a year, the youngsters of any club.
+  As the game's days go by with the app open, it tells what happened to the players in them: a
+  contract with less than half a year left, a value that moved by a quarter or more, ability he gained
+  by himself, a new club; and the new players of your own youth team and great talents anywhere.
+- **What a player may become**, in his Development tab: his attributes, ability and value in one to
+  five years, if he grows slowly, as expected, and at his full potential. The app's weekly records of
+  your career count in it: a youngster who grew faster than expected is expected to go on for a while.
+
+![The transfer planner: what a signing would do, before it is made](images/scouting.png)
 
 ## Edit a player or a member of staff
 

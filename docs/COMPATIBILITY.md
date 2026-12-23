@@ -25,7 +25,7 @@ why there is nothing to show:
 
 - **Prize money:** what a club's league pays, in the club's finances.
 - **Sponsorship deals:** a club's deals, in its finances (read only).
-- **Squad rules:** the Competitions tab.
+- **Squad rules:** the Competitions tab, and the league's limits in the Transfer planner.
 - **National teams:** the Clubs tab's National teams switch.
 
 The newest version is first. The tables describe the code on `main`; a version of the game

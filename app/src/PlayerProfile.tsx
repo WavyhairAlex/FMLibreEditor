@@ -33,7 +33,7 @@ import { FEET, GOALKEEPING, HIDDEN, isGoalkeeper, MENTAL, PHYSICAL, TECHNICAL } 
 import { PositionFreeze, PositionPitch, PositionRatings } from "./PositionPitch";
 import { PermanentDialog } from "./PermanentDialog";
 import { RecommendedAbility } from "./RecommendedAbility";
-import { AbilityTrend, changeTitle, ProgressTab } from "./PlayerProgress";
+import { AbilityTrend, changeTitle, ProgressTab, useProgressPart, type ProgressPart } from "./PlayerProgress";
 import { attributeChanges, DEFAULT_RANGE, referenceOf, type Change } from "./progress";
 import { RecallDialog } from "./RecallDialog";
 import { renameLabel, renameNote, useRenameDialog } from "./NamesDialog";
@@ -41,6 +41,7 @@ import { releaseLabel, releaseNote, useReleaseDialog } from "./ReleaseDialog";
 import { roleFit } from "./scoutApi";
 import { roleName } from "./ScoutParts";
 import { TiesGroup } from "./TiesGroup";
+import { WatchButton } from "./WatchMenu";
 import {
   attributeRow,
   Born,
@@ -90,6 +91,8 @@ interface PlayerProfileProps {
   comparison: Comparison | null;
   /** A dialog over the window instead of a panel beside the player list (see `PlayerDialog`). */
   modal?: boolean;
+  /** Whether it opens at what the player may become, in the Development tab, rather than on the tab last shown. */
+  future?: boolean;
 }
 
 /**
@@ -97,7 +100,7 @@ interface PlayerProfileProps {
  * and closing it goes back there. It offers what the profile in the player list does, and its Compare adds to the
  * comparison that list's tray shows.
  */
-export function PlayerDialog({ player, version, onClose }: Omit<PlayerProfileProps, "comparison" | "modal">) {
+export function PlayerDialog({ player, version, onClose, future }: Omit<PlayerProfileProps, "comparison" | "modal">) {
   const comparison = useContext(ComparisonContext);
   return createPortal(
     // A click beside the dialog does nothing, and keeps focus where it is, as for the other dialogs.
@@ -115,6 +118,7 @@ export function PlayerDialog({ player, version, onClose }: Omit<PlayerProfilePro
         version={version}
         onClose={onClose}
         comparison={comparison}
+        future={future}
         modal
       />
     </div>,
@@ -163,7 +167,7 @@ function playerTabOf(field: string): PlayerTab | null {
 }
 
 /** The profile of one player. Mount it with `key={uid}` so a new player starts at the top. */
-export function PlayerProfile({ player, version, onClose, comparison, modal }: PlayerProfileProps) {
+export function PlayerProfile({ player, version, onClose, comparison, modal, future = false }: PlayerProfileProps) {
   const loaded = useProfileDetails<PlayerDetails>("player_details", player.uid, version);
   // The records the app keeps of the career: read by themselves, so that the profile does not wait for them.
   const progress = useProfileDetails<PlayerProgress>("player_progress", player.uid, version);
@@ -178,7 +182,8 @@ export function PlayerProfile({ player, version, onClose, comparison, modal }: P
   const release = useReleaseDialog("player", menuButton);
   const base = useId();
   const where = modal ? "dialog" : "list";
-  const [tab, setTab] = useState<PlayerTab>(lastTab[where]);
+  const [tab, setTab] = useState<PlayerTab>(future ? "progress" : lastTab[where]);
+  const [part, setPart] = useProgressPart(future);
   const select = (next: PlayerTab) => {
     lastTab[where] = next;
     setTab(next);
@@ -239,7 +244,17 @@ export function PlayerProfile({ player, version, onClose, comparison, modal }: P
       vitals={vitals}
       currentAbility={info.currentAbility}
       potentialAbility={info.potentialAbility}
-      abilityNote={progress?.details && <AbilityTrend progress={progress.details} onOpen={() => select("progress")} />}
+      abilityNote={
+        progress?.details && (
+          <AbilityTrend
+            progress={progress.details}
+            onOpen={() => {
+              setPart("past");
+              select("progress");
+            }}
+          />
+        )
+      }
       abilityEditNote={<RecommendedAbility />}
       tabs={
         details ? (
@@ -264,6 +279,7 @@ export function PlayerProfile({ player, version, onClose, comparison, modal }: P
       favourite={favourite}
       actions={
         <>
+          <WatchButton player={{ uid: info.uid, name: info.name }} />
           {comparison && (
             <CompareButton
               comparison={comparison}
@@ -324,6 +340,8 @@ export function PlayerProfile({ player, version, onClose, comparison, modal }: P
           version={version}
           ids={(id) => panelIds(base, id, tab)}
           seen={seen}
+          part={part}
+          onPart={setPart}
         />
       )}
     </ProfileFrame>
@@ -338,10 +356,13 @@ interface PlayerPanelsProps {
   ids: (tab: PlayerTab) => PanelIds;
   /** Whether a tab has been on show: Development and History are filled the first time they are opened. */
   seen: (tab: PlayerTab) => boolean;
+  /** What the Development tab shows: how he developed, or what he may become. */
+  part: ProgressPart;
+  onPart: (part: ProgressPart) => void;
 }
 
 /** The panels of the tabs, all in the page; the ones of the tabs not on show are hidden. */
-function PlayerPanels({ details, progress, version, ids, seen }: PlayerPanelsProps) {
+function PlayerPanels({ details, progress, version, ids, seen, part, onPart }: PlayerPanelsProps) {
   const goalkeeper = isGoalkeeper(details);
   const records = progress?.details;
   const moved = records ? attributeChanges(records, referenceOf(records, DEFAULT_RANGE)) : NO_CHANGES;
@@ -410,7 +431,16 @@ function PlayerPanels({ details, progress, version, ids, seen }: PlayerPanelsPro
       </TabPanel>
 
       <TabPanel ids={ids("progress")}>
-        {seen("progress") && <ProgressTab uid={details.uid} loaded={progress} />}
+        {seen("progress") && (
+          <ProgressTab
+            uid={details.uid}
+            name={details.name}
+            goalkeeper={goalkeeper}
+            loaded={progress}
+            part={part}
+            onPart={onPart}
+          />
+        )}
       </TabPanel>
 
       <TabPanel ids={ids("history")}>

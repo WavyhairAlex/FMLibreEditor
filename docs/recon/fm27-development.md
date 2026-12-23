@@ -96,3 +96,81 @@ which his Development tab tells what the game gave from what the editor added.
 
 The multipliers an earlier version remembered become the paces they about gave the young players they were used on:
 ×2 and ×3 become +1 a month, ×5 +1.5 and ×10 +2.
+
+## What decides how much a player grows: six years of records
+
+What the app's estimates of the future are built on (`crates/fmlibre-core/src/outlook.rs`): the development records of
+one career, 74 of them from 10 July 2027 to 9 October 2033, with 97,499 players. Each player at a record was set beside
+himself one to five years later, 711,569 pairs in all, with his personality as the save has it in 2033. A pair in which
+he gained more than 45 points a year was left out as an edited player.
+
+- A potential never moved, for anyone.
+- Growth follows the room between ability and potential, but not all of it: past some 60 points more room hardly
+  helps. It is greatest from 15 to 18 and over at 28.
+- Under 18, those who are good already grow a little slower than others with as much room; from 20 it is they who
+  still grow.
+- Professionalism tells most. Determination, ambition and natural fitness tell about half as much each. Injury
+  proneness tells nothing about growth.
+- A point more of the club's training facilities is worth about 3% more growth. Its youth facilities and its
+  reputation add nothing to that.
+- One who gained more in a year than others like him gains more in the next one too, by about half as much, and one who
+  gained less, less: the correlation of the two years is 0.46 at 16 and 17, 0.36 from 18 to 21 and 0.24 from 22 to 24.
+  In the year after, a sixth of it is left, and then nothing.
+- Ability falls from 27, by a point a year at 30, 3 at 31, 5 at 32 and 7 from 33; two years later for goalkeepers. What
+  falls are the physical attributes.
+- Few get all of their potential. Of those of 16 to 18 with 40 points or more to go and a potential of 130 or more,
+  these came within 10 points of it in five years:
+
+| Professionalism | Players | Gained | Within 10 of the potential |
+| --- | --- | --- | --- |
+| 8 or less | 59 | 33.0 | 5% |
+| 9 to 12 | 452 | 34.4 | 9% |
+| 13 to 15 | 647 | 39.8 | 17% |
+| 16 or more | 39 | 47.9 | 28% |
+
+### The estimate
+
+Growth in a year is what the age gives, times a share for the room, times the pull of the character and of the
+ability he has, times the training facilities; from it the year's fall is taken. The numbers are the constants at the
+top of `outlook.rs`. How far he may stray grows with every year. What it says of those with 15 points or more to go
+and a potential of 130 or more, against what they gained in five years (the character is the pull of the four traits
+together):
+
+| Age | Character | Players | Gained | The estimate | A fifth gained less than, more than |
+| --- | --- | --- | --- | --- | --- |
+| 15–16 | weak | 304 | 37.8 | 36.9 | 25, 50 |
+| 15–16 | usual | 284 | 46.3 | 45.3 | 37, 57 |
+| 15–16 | strong | 502 | 51.7 | 51.2 | 41, 63 |
+| 17–18 | weak | 197 | 20.5 | 21.7 | 7, 32 |
+| 17–18 | usual | 281 | 24.4 | 25.2 | 12, 35 |
+| 17–18 | strong | 270 | 27.1 | 28.4 | 15, 38 |
+| 19–20 | weak | 272 | 12.8 | 12.5 | 2, 21 |
+| 19–20 | usual | 333 | 14.2 | 15.1 | 3, 23 |
+| 19–20 | strong | 444 | 16.3 | 18.5 | 7, 25 |
+| 21–23 | weak | 528 | 3.2 | 4.9 | 0, 12 |
+| 21–23 | usual | 563 | 5.4 | 7.6 | 0, 14 |
+| 21–23 | strong | 689 | 9.9 | 11.0 | 2, 17 |
+
+The range the app shows is meant to hold three outcomes in five; between 47% and 77% of these groups' players ended in
+theirs. An example: at 16 with an ability of 100, a potential of 185 and a professionalism of 6 lead to about 139 in
+five years, with a chance of 18% of ever coming within 10 points of the potential; a potential of 172 and a
+professionalism of 18 lead to about 153, with 89%.
+
+Where the app's own records follow a player under 25 for five months to a year and a half, what he gained over or under
+the estimate in that time changes his growth of the coming year too: by as much of it as is likely to be his own pace
+rather than chance. That takes a tenth off the squared error of the next year's growth and 6% off that of two years,
+and half a year of records does nearly as well as a whole one. It is counted from after the last edit of his ability,
+his potential or his character, and without what a development pace gave him.
+
+A value in some years is the middle of what such players are worth in the save now, by their age and their level: the
+ability and the part of the room to the potential that the values follow, half of it up to 22 and a fifth from 24. The
+best have an age curve of their own, as their values last longer. Half of the players under 22 with a potential of 140
+or more are within a factor of 1.5 of it, half of all men within 1.7 and half of the women within 2.1.
+
+What is left of the gap between a player's own value and the usual one is added: for such youngsters the records had two
+thirds of it left after a year, a third after three and a fifth after five, so 0.7 of it is kept a year. Three years
+ahead, the estimate was off by a factor of 1.6 at the middle of those under 22 with a potential of 140 or more, and by
+1.4 for a potential of 165 or more.
+
+What it does not know: how much he plays, who trains him, what the manager tells him to train, and luck. It is one
+career's play, and the game's own answer is never read, because there is none: the game decides it week by week.

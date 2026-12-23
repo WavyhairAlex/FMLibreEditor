@@ -40,6 +40,9 @@ signed: [Code signing policy](#code-signing-policy).
 
 - **Browse and find:** every player, member of staff, club and national team, with search and
   filters. **Ctrl+K** (**⌘K** on macOS) searches all of them and the app's commands.
+- **Scout and plan:** what a signing does to your best XI, your budgets and your squad's limits
+  before you make it, wonderkids with the chance of reaching their potential, and watch lists
+  that tell you what changed.
 - **Edit:** attributes, abilities, positions, personality, traits, names, contracts with their
   bonuses and clauses, reputation, finances and stadiums.
 - **Fix in one click:** heal injuries, lift bans, remove unhappiness, raise morale and

@@ -210,6 +210,11 @@ const errors: ErrorTexts = {
   "scout.noTactic": (p) => `Could not read the tactic of ${p.club} from the game.`,
   "scout.notPlaced": () => "The player is not in a slot of the tactic.",
   "scouting.noTactic": () => "The game has no tactic for this team.",
+  "scout.ownPlayer": (p) => `${p.name} is at your club already.`,
+  "watch.noList": () => "That watch list no longer exists.",
+  "watch.noName": () => "Give the list a name.",
+  "watch.full": () => "That is as many lists, or players in a list, as the app keeps.",
+  "watch.files": (p) => `Could not save the watch lists: ${p.reason}`,
   "scout.unknownRole": (p) => `The editor does not know the role ${p.role}.`,
   "setup.steamRunning": () =>
     "Steam is running, so FM27's launch options were left alone; the bridge itself is installed. Quit Steam and " +
@@ -3571,15 +3576,24 @@ export const en = {
       squad: "Squad",
       averageAge: "Average age",
       players: (count: number) => (count === 1 ? "1 player" : `${format(count)} players`),
+      /** After the club's name: the formation of its first team's tactic. */
+      formation: (formation: string) => `First team · ${formation}`,
     },
     tabs: {
       label: "Scouting sections",
+      /** The groups the sections stand in. */
+      groups: { transfers: "Transfers", squad: "Squad", youth: "Youth", watch: "Watch lists" },
+      planner: "Transfer planner",
       recommend: "Transfer advice",
       opportunities: "Opportunities",
       similar: "Similar players",
+      tactic: "Best XI",
       depth: "Squad depth",
       departures: "Players to let go",
+      wonderkids: "Wonderkids",
       youth: "Youth intake",
+      quality: "Youth quality",
+      watch: "Watch lists",
     },
     /** The depth statuses: the dots on the pitch and the badges of the cards. */
     status: {
@@ -3683,6 +3697,8 @@ export const en = {
     },
     backToScoutOrder: "Back to the scout's order",
     showMore: (count: number) => `Show ${format(count)} more`,
+    /** The same under the tables that do not list players alone: formations, nations, clubs. */
+    moreRows: (count: number) => `Show ${format(count)} more`,
     /** Under a player whose contract is with another club: the club he plays for, on loan or in its second team. */
     playsFor: (club: string) => `plays for ${club}`,
     empty: "No advice for this position with these settings. Try the purpose All or looser filters.",
@@ -3747,14 +3763,7 @@ export const en = {
       attention: "Needs a look:",
       allFine: "Every line looks balanced.",
       /** The switch between the pitch and the table. */
-      views: { label: "Show the squad as", pitch: "Pitch", table: "Table", eleven: "Best XI" },
-      /** The Best XI view: the best eleven for the first team's tactic, with the second choices. */
-      eleven: {
-        nobody: "nobody",
-        total: (n: string) => `Total fit ${n}`,
-        leftOut: (names: string) => `Left out: ${names}`,
-        withUnavailable: "Count the injured and the banned too",
-      },
+      views: { label: "Show the squad as", pitch: "Pitch", table: "Table" },
       pitchLabel: "The squad on the pitch, line by line",
       /** Under a line on the pitch: how many players of other lines can play there. */
       coverCount: (count: number) => `${format(count)} can cover`,
@@ -3803,6 +3812,9 @@ export const en = {
       similarLabel: (name: string) => `Find players like ${name}`,
       report: "Scout report",
       reportLabel: (name: string) => `Scout report on ${name}`,
+      /** In the menu at the end of a row. */
+      plan: "Plan his transfer",
+      future: "What he may become",
       replacement: "Find a replacement",
       replacementLabel: (name: string) => `Find a replacement for ${name}`,
       replacementTitle: "Players like him, who could take his place",
@@ -4040,6 +4052,306 @@ export const en = {
       },
       loading: "Reading the youth intakes…",
       failed: (reason: string) => `Could not read the youth intakes: ${reason}`,
+    },
+    /** "Transfer planner": a signing tried in the eleven before it is made. */
+    planner: {
+      eleven: "First XI · role fit",
+      /** The switch between the eleven as it is and with the signing in it. */
+      sides: { label: "Show the eleven", now: "Now", after: "With him" },
+      hint: "Pick a place on the pitch to see who could be signed for it.",
+      candidates: (count: number) => (count === 1 ? "1 candidate" : `${format(count)} candidates`),
+      withinBudget: "Within budget",
+      better: "Only upgrades",
+      weigh: "Try any player…",
+      empty: "Nobody to sign for this place with these settings.",
+      choose: "Try him",
+      threeYears: "3 years",
+      /** The tag of a candidate a limit on foreigners counts. */
+      foreign: "Foreign",
+      nonEu: "Non-EU",
+      after: "After the signing",
+      /** `replaced` is who drops out of the eleven; null when nobody does. */
+      instead: (name: string, replaced: string | null) =>
+        replaced === null ? `${name} joins the eleven` : `${name} for ${replaced}`,
+      rows: {
+        place: (place: string) => `Fit at ${place}`,
+        phases: "In possession / out of possession",
+        eleven: "Average fit of the eleven",
+        budget: "Transfer budget left",
+        wages: "Wage room left",
+        cost: "Cost over 3 years (fee + wages)",
+      },
+      offer: "Type your own fee and wage to see what they change.",
+      limits: {
+        reading: "Reading your league's squad rules…",
+        unknown: "Your league's squad rules could not be read.",
+        none: "Your league does not limit the squad.",
+      },
+      overLimit: "Room has to be made in the squad to register him.",
+      leaveOut: (name: string) => `Leave out ${name}`,
+      /** Who changes places in the eleven when he comes; the places are written as the pitch does ("AMR"). */
+      moves: (name: string, from: string, to: string) => `${name} moves from ${from} to ${to}.`,
+      betterAt: (place: string) => `He would add more at ${place}.`,
+      planThere: "Try him there",
+      cheaper: "Nearly as good for less",
+      cheaperBy: (fit: string, less: string) => `fit ${fit} · ${less} less`,
+      note: "Fits, fees and wages are the editor's estimates. Nothing here is written to the game.",
+    },
+    /** "Best XI": the squad for the tactic in use. */
+    tactic: {
+      pitch: "The tactic in use",
+      nobody: "nobody",
+      back: "Back to your tactic",
+      elevens: { label: "Show", first: "Best XI", second: "Second XI" },
+      /** The eleven's average fit: with and without the ball together, and each alone. */
+      phases: { label: "Fit shown on the pitch", fit: "Overall fit", fitIn: "In possession", fitOut: "Out of possession" },
+      ownRoles: "Each player in the roles that suit him best.",
+      withUnavailable: "Count the injured and the banned too",
+      leftOut: (names: string) => `Left out: ${names}`,
+      sign: "Sign for this place",
+      nobodyFits: "Nobody in your squad can play here.",
+      columns: { fitIn: "In", fitOut: "Out", plays: "Plays in", raises: "What would raise it", roles: "Roles" },
+      raisesTitle: "The attributes that would raise his fit here most, and what they are now",
+      raise: (attribute: string, value: number, gain: string) =>
+        `${attribute} ${format(value)}: one more point is worth ${gain} fit`,
+      elevenOf: (formation: string) => `Best XI in ${formation}`,
+      formations: "Formations for this squad",
+      formationBest: (formation: string) => `${formation} suits your squad best.`,
+      formationKept: (formation: string) => `The one you play, ${formation}, suits your squad best.`,
+      current: "In use",
+      secondAverage: (fit: string) => `second XI ${fit}`,
+      rotation: "Rotation",
+      noPlace: "no place in this tactic",
+      note: "Fits are the editor's own estimate (0–100), not figures of the game.",
+    },
+    /** "Wonderkids": the young players with the most to come. */
+    wonderkids: {
+      minPotential: "Min PA",
+      nation: "Nationality",
+      anyNation: "Any",
+      club: "Club",
+      anyClub: "Any club",
+      order: "Order by",
+      orders: {
+        expected: "CA in 5 years",
+        chance: "Chance of his potential",
+        potential: "Potential",
+        ability: "CA now",
+        gained: "Growth in 12 months",
+        profit: "Profit on a sale",
+        price: "Lowest price for his kind",
+      },
+      onlyNew: "New in the save",
+      onlyNewTitle: "Only players who came into the save in the last half year",
+      summary: (found: number, shown: number) => `${format(found)} found · ${format(shown)} shown`,
+      how: {
+        label: "How is this worked out?",
+        note: "From how players of this game developed over six seasons: by age, ability, room to grow, character, training facilities (your club's) and his own growth over the last year, once recorded. Playing time is not counted.",
+      },
+      weigh: (count: number) => (count < 2 ? "Weigh" : `Weigh ${format(count)} side by side`),
+      tick: "Weigh",
+      tickLabel: (name: string) => `Weigh ${name} against others`,
+      columns: {
+        ability: "CA / PA",
+        chance: "Reaches PA",
+        pace: "Pace",
+        gained: "3 / 6 / 12 mo",
+        character: "Character",
+        injury: "Injury risk",
+        profit: "Profit",
+      },
+      peersTitle: "Under it, where his CA puts him among the players of his age",
+      chanceTitle: "How likely he is to come within 10 points of his potential",
+      paceTitle: "How fast he grows against a typical prospect",
+      gainedTitle: "CA gained in the last 3, 6 and 12 months",
+      priceTitle: "Under it, the fee against players of his age, ability and potential",
+      profitTitle: "What a sale in 3 years may bring over the fee",
+      arrived: (date: string) => `Came into the save on ${date}`,
+      newcomer: "New",
+      /** Where he is among the players of his age: `top` is "3%". */
+      forAge: (top: string) => `top ${top} for his age`,
+      /** The same in a window without room for the words. */
+      forAgeShort: (top: string) => `top ${top}`,
+      inYears: (years: number, ability: number) => `${format(ability)} in ${format(years)} years`,
+      injury: { low: "Low", normal: "Normal", high: "High" },
+      own: "Yours",
+      usualPrice: "usual price",
+      priceAgainst: (percent: string, cheaper: boolean) => `${percent} ${cheaper ? "below usual" : "above usual"}`,
+      worth: (value: string) => `worth ${value} then`,
+      notRecorded: "Growth shows once the app has recorded this career for a while.",
+      note: "Chances, growth, fees and profits are the editor's estimates.",
+    },
+    /** The dialog that weighs up to three wonderkids against each other. */
+    prospects: {
+      title: "Prospects side by side",
+      ahead: "The next 5 years",
+      inFive: "CA in 5 years",
+      between: (low: number, high: number) => `${format(low)}–${format(high)} likely`,
+      chance: "Reaches his potential",
+      pace: "Growth against a typical prospect",
+      decides: "What decides it, in points of CA over 5 years",
+      pointsTitle: "Against a typical prospect, in 5 years",
+      money: "Money",
+      worthThen: "Worth in 3 years",
+      /** The sentences over the table. `one` and `other` are a name and an ability ("Tom Vale 153"). */
+      alone: (years: number, expected: number, low: number, high: number) =>
+        `Expected CA in ${format(years)} years: ${format(expected)}, likely between ${format(low)} and ${format(high)}.`,
+      reaches: (chance: string, potential: number) =>
+        `Chance of coming within 10 points of his potential of ${format(potential)}: ${chance}.`,
+      versus: (years: number, one: string, other: string) => `Expected CA in ${format(years)} years: ${one}, ${other}.`,
+      odds: (name: string, other: string, share: string) => `${name} ends up better than ${other} in ${share} of outcomes.`,
+      even: "Either is as likely to end up the better player.",
+      risk: (name: string, more: number, chance: string, other: string, otherChance: string) =>
+        `${name} has ${format(more)} more potential, but a ${chance} chance of reaching it, against ${otherChance} for ${other}.`,
+      costs: (name: string, trait: string, value: number, points: string) =>
+        `${trait} ${format(value)} costs ${name} about ${points} points.`,
+      adds: (name: string, trait: string, value: number, points: string) =>
+        `${trait} ${format(value)} gives ${name} about ${points} points.`,
+    },
+    /** "Youth quality": the nations and the clubs that bring players up best. */
+    quality: {
+      views: { label: "Show", nations: "Nations", clubs: "Clubs" },
+      how: {
+        label: "How are they ranked?",
+        note: "Nations by the game's own youth rating (0–200), clubs by their youth facilities, coaching and recruitment (1–20 each).",
+      },
+      columns: { nation: "Nation", club: "Club", talents: "Talents", best: "The best of them" },
+      talentsTitle: "Players of 19 or younger with a potential of 140 or more",
+      find: (name: string) => `Show the talents of ${name}`,
+    },
+    /** "Future" in a player's Development tab: what he may be in one to five years. */
+    future: {
+      parts: { label: "Show", past: "So far", future: "Future" },
+      warning: "The editor's estimate. The game may turn out differently.",
+      yearsLabel: "Years ahead",
+      years: (years: number) => (years === 1 ? "1 year" : `${format(years)} years`),
+      now: "Now",
+      nowIs: (ability: number) => `Now: CA ${format(ability)}`,
+      yearIs: (years: number, expected: number, low: number, high: number) =>
+        `In ${years === 1 ? "1 year" : `${format(years)} years`}: CA ${format(expected)} (likely ${format(low)}–${format(high)})`,
+      expected: "Expected",
+      range: "Likely range",
+      rangeTitle: "Three outcomes in five fall in it",
+      reach: (chance: string) => `Chance of coming within 10 points of his potential: ${chance}.`,
+      /** Instead of it for one who is that near now. */
+      near: "He is within 10 points of his potential already.",
+      effects: "What his character adds or takes in 5 years:",
+      /** His growth of late as the records have it, and how much of it in how many months: "+14 in 12 months". */
+      recent: "His growth lately",
+      recentTitle: "Set against what a player like him was expected to gain",
+      gainedIn: (gained: string, months: number) => `${gained} in ${format(months)} months`,
+      /** The same in a sentence that the points it adds or takes end. */
+      recentIs: (gained: string, months: number) => `His growth lately (${gained} in ${format(months)} months):`,
+      columns: { now: "Now", low: "Slow", expected: "Expected", potential: "At potential" },
+      columnTitles: {
+        now: "As he is",
+        low: "One outcome in five is worse than this",
+        expected: "The likeliest course",
+        potential: "With all of his potential reached",
+      },
+      noChanges: "None of his attributes is expected to change.",
+      allAttributes: "Show the attributes that stay the same",
+    },
+    /** "Watch lists": lists of players, and what happened to them as the game's days went by. */
+    watch: {
+      menu: "Watch lists",
+      more: "More",
+      moreLabel: (name: string) => `More for ${name}`,
+      addToNew: "New watch list…",
+      newList: "New watch list",
+      noCareer: "Watch lists need a save with a manager of yours.",
+      putIn: (list: string) => `Added to ${list}`,
+      takenOut: (list: string) => `Taken out of ${list}`,
+      nav: "Notices and lists",
+      notices: "Notices",
+      lists: "Lists",
+      /** The dialog that makes a list: who fills it, and the names it offers. */
+      fills: "Who is in it",
+      filledBy: {
+        hand: "The players I pick",
+        contracts: "My players whose contracts end within a year",
+        loans: "My players out on loan",
+        youth: "The youngsters of a club (19 or younger)",
+      },
+      names: { contracts: "Contracts ending", loans: "My loanees", youth: (club: string) => `${club}: youngsters` },
+      ideas: ["Future stars", "January targets"],
+      youthClub: "Club",
+      otherClub: "Change",
+      name: "Name",
+      make: "Create",
+      startsWith: (name: string, count: number) =>
+        count === 1 ? `${name} is added to it.` : `${format(count)} players are added to it.`,
+      save: "Save",
+      rename: "Rename",
+      delete: "Delete",
+      deleteSure: "Delete the list?",
+      markRead: "Mark all as read",
+      clear: "Clear",
+      read: "Mark as read",
+      noNotices: "No notices yet.",
+      noNoticesHint: "Play on with the app open: contracts, values, growth and new players show here as the days go by.",
+      note: "Contracts and transfers are told as they happen, values from 25%, growth from 5 points in 3 months.",
+      andMore: (count: number) => `and ${format(count)} more`,
+      /**
+       * The kinds of notices. `one` tells of a single player, whose name stands under it; `many` of several, the
+       * amounts beside their names. Amounts are written out: days, a percentage, points of CA, a potential.
+       */
+      kinds: {
+        contracts: {
+          one: (days: string) => `Contract ends in ${days} days`,
+          many: (count: string) => `${count} players' contracts end within 6 months`,
+          amount: (days: string) => `${days} days`,
+        },
+        valueUp: {
+          one: (percent: string) => `Market value up by ${percent}`,
+          many: (count: string) => `${count} players' market values rose`,
+          amount: (percent: string) => `+${percent}`,
+        },
+        valueDown: {
+          one: (percent: string) => `Market value down by ${percent}`,
+          many: (count: string) => `${count} players' market values fell`,
+          amount: (percent: string) => `−${percent}`,
+        },
+        grew: {
+          one: (points: string) => `Gained ${points} CA in the last 3 months`,
+          many: (count: string) => `${count} players grew in the last 3 months`,
+          amount: (points: string) => `+${points} CA`,
+        },
+        moved: {
+          one: (_: string, club: string) => (club === "" ? "Left his club" : `Moved to ${club}`),
+          many: (count: string) => `${count} players changed clubs`,
+          amount: () => "free agent",
+        },
+        youth: {
+          one: (potential: string) => `A new player with ${potential} PA from your academy`,
+          many: (count: string, best: string) => `${count} new players from your academy, the best with ${best} PA`,
+          amount: (potential: string) => `${potential} PA`,
+        },
+        newgens: {
+          one: (potential: string) => `A new regen with ${potential} PA`,
+          many: (count: string, best: string) => `${count} new regens, the best with ${best} PA`,
+          amount: (potential: string) => `${potential} PA`,
+        },
+      },
+      /** Under the name of a list that keeps itself. */
+      keeps: {
+        contracts: () => "Kept by itself: your players whose contracts end within a year.",
+        loans: () => "Kept by itself: your players out on loan.",
+        youth: (club: string) => `Kept by itself: the players of ${club} who are 19 or younger.`,
+      },
+      add: "Add a player…",
+      empty: "Nobody in it yet. Add players here, or from the ⋯ menu of a player's row.",
+      emptyKept: "Nobody at the moment.",
+      columns: { lately: "3 mo" },
+      latelyTitle: "CA gained in the last 3 months",
+      sinceTitle: "The coloured figure: the change since he was added",
+      remove: "Take out of the list",
+      removeLabel: (name: string) => `Take ${name} out of the list`,
+      goneFromSave: "No longer in this save",
+      notRead: (reload: string) => `He is new since the data was read. Press ${reload} to open him.`,
+      /** At the foot of the window when notices came while the user played. */
+      fresh: (count: number) => (count === 1 ? "1 new notice" : `${format(count)} new notices`),
+      show: "Show",
     },
     roles: {
       bgk: "Ball-Playing Goalkeeper",

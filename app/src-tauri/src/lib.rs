@@ -3,7 +3,9 @@ mod bridge;
 mod careers;
 mod current_person;
 mod development;
+mod planner;
 mod self_update;
+mod watching;
 
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -46,6 +48,7 @@ use tauri::{Manager, State};
 use crate::boost::{Boost, Seen, Settle};
 use crate::careers::{Career, Careers};
 use crate::development::{Pace, day_number};
+use crate::watching::{WATCH_FOLDER, WatchFile, watch_file_name};
 
 /// The environment variable that names the graphics folder to read packs from, instead of
 /// `Documents\Sports Interactive\Football Manager 27\graphics` on Windows and
@@ -185,6 +188,8 @@ struct Connection {
     history: History,
     /// How the career's players developed, as recorded every week of the game's time the app was connected.
     records: Records,
+    /// The career's watch lists, and the notices of the players in them.
+    watch: WatchFile,
     /// The mass edit last previewed, until it is applied or replaced.
     mass: Option<PendingMass>,
     /// The recipe that was worked out and shown last, waiting to be applied as it was shown.
@@ -940,15 +945,17 @@ fn timeline_file_name(save: &str) -> String {
     format!("{}.gz", history_file_name(save))
 }
 
-/// What a reload keeps of the connection before while the game has the same career: its change log, its history and
-/// the records of its players. With what tells whether the game has loaded a save since the lists were read, once the
-/// log's own changes are to be taken for earlier ones (see `Connection::forget_places`): whether the game said so (see
-/// `Session::save_changed`), and where the lists found the people, clubs and national teams of those changes.
+/// What a reload keeps of the connection before while the game has the same career: its change log, its history, the
+/// records of its players and its watch lists. With what tells whether the game has loaded a save since the lists were
+/// read, once the log's own changes are to be taken for earlier ones (see `Connection::forget_places`): whether the
+/// game said so (see `Session::save_changed`), and where the lists found the people, clubs and national teams of those
+/// changes.
 struct Kept {
     save: Option<String>,
     log: Vec<LoggedChange>,
     history: History,
     records: Records,
+    watch: WatchFile,
     loaded: bool,
     places: HashSet<(Entity, u32, u64)>,
 }
@@ -959,6 +966,8 @@ struct Kept {
 struct DataFolders {
     history: Option<PathBuf>,
     timeline: Option<PathBuf>,
+    /// The folder that keeps the careers' watch lists (see `watching.rs`).
+    watch: Option<PathBuf>,
     /// The file that keeps the careers' names (see `careers.rs`).
     careers: Option<PathBuf>,
     /// The file that keeps the templates (see `Templates`).
@@ -1149,11 +1158,17 @@ impl Connection {
         // The career: its human managers, and the file its save is in where that is known.
         let save = save_of(&session, &humans).map(|managers| careers::key_of(&managers, file.as_ref()));
         let staff = StaffIndex::new(staff);
-        let (history, log, records, reread) = match kept {
-            Some(kept) if kept.save == save => (kept.history, kept.log, kept.records, Some((kept.loaded, kept.places))),
+        let (history, log, records, watch, reread) = match kept {
+            Some(kept) if kept.save == save => {
+                // A file that could not be read the last time may be read now.
+                let open = || WatchFile::open(folders.watch.as_deref(), save.as_deref());
+                let watch = if kept.watch.is_kept() { kept.watch } else { open() };
+                (kept.history, kept.log, kept.records, watch, Some((kept.loaded, kept.places)))
+            }
             _ => {
                 let (history, log) = History::open(folders.history.as_deref(), save.as_deref());
-                (history, log, Records::open(folders.timeline.as_deref(), save.as_deref()), None)
+                let records = Records::open(folders.timeline.as_deref(), save.as_deref());
+                (history, log, records, WatchFile::open(folders.watch.as_deref(), save.as_deref()), None)
             }
         };
         let next_id = log.iter().filter_map(|logged| logged.batch).max().unwrap_or(0) + 1;
@@ -1178,6 +1193,7 @@ impl Connection {
             log,
             history,
             records,
+            watch,
             mass: None,
             recipe: None,
             next_id,
@@ -1488,6 +1504,10 @@ impl Connection {
             return Err(Failure::new("career.started", "Something was already written or frozen in this career."));
         }
         let moved = |err: std::io::Error| Failure::new("career.files", err.to_string());
+        // The watch lists already made in this career stay, after the earlier one's.
+        if let Some(folder) = &folders.watch {
+            self.watch.continue_from(&folder.join(watch_file_name(from))).map_err(moved)?;
+        }
         if let Some(path) = path {
             let mut remembered = Remembered::read(path);
             if let Some(entry) = remembered.saves.remove(from) {
@@ -1519,10 +1539,12 @@ impl Connection {
         self.history = history;
         self.log = log;
         self.records = Records::open(folders.timeline.as_deref(), Some(&key));
+        self.watch = WatchFile::open(folders.watch.as_deref(), Some(&key));
         self.next_id = self.log.iter().filter_map(|logged| logged.batch).max().unwrap_or(0) + 1;
         self.check_earlier();
         let refrozen = self.restore_frozen(path);
         self.take_record();
+        self.look_for_news(None, false);
         Ok(refrozen)
     }
 
@@ -2322,6 +2344,7 @@ impl Connection {
         for now in players {
             self.players.update(now.uid, |listed| listed.take_values(now));
         }
+        self.check_watch(Some(players));
     }
 
     /// Holds and remembers `name`, the name the editor just gave the stadium of the club `uid`, by a rename or an undo
@@ -5494,6 +5517,7 @@ async fn connect(
         let mut connection = Connection::load(Arc::new(session), &folders, None)?;
         let refrozen = connection.open_career(path.as_deref(), &folders);
         connection.take_record();
+        connection.check_watch(None);
         Ok((connection, refrozen, pictures))
     })
     .await??;
@@ -5570,11 +5594,11 @@ async fn reload(
         // Asked before the lists are read again, which takes what the game has loaded now for what the editor read.
         let loaded = old.session.save_changed();
         let places = old.places();
-        let Connection { mut session, save, frozen, log, history, records, career, held_back, .. } = old;
+        let Connection { mut session, save, frozen, log, history, records, watch, career, held_back, .. } = old;
         if let Some(own) = Arc::get_mut(&mut session) {
             own.find_missing_arrays();
         }
-        let kept = Kept { save: save.clone(), log, history, records, loaded, places };
+        let kept = Kept { save: save.clone(), log, history, records, watch, loaded, places };
         let mut connection = Connection::load(session, &folders, Some(kept))?;
         if connection.save == save {
             connection.frozen = frozen;
@@ -5592,10 +5616,12 @@ async fn reload(
             let mut settled = Refrozen::default();
             connection.settle_boosts(path.as_deref(), &mut settled, false);
             connection.take_record();
+            connection.check_watch(None);
             return Ok((connection, (!settled.is_empty()).then_some(settled)));
         }
         let refrozen = connection.open_career(path.as_deref(), &folders);
         connection.take_record();
+        connection.check_watch(None);
         Ok((connection, (!refrozen.is_empty()).then_some(refrozen)))
     })
     .await??;
@@ -8217,6 +8243,11 @@ struct ScoutingOverview {
     wage_budget: Option<i64>,
     /// What the club can still add to its wage bill a week: the wage budget the game has left.
     wage_room: Option<i64>,
+    /// The formation of the first team's tactic ("4-2-3-1"), where it can be read.
+    formation: Option<String>,
+    /// How the squad stands against its league's limits on foreign and homegrown players; none until they are read (see
+    /// `planner::read_squad_limits`).
+    limits: Option<Vec<fmlibre_core::LimitCount>>,
     report: SquadReport,
     positions: &'static [ScoutPosition],
     roles: &'static [Role],
@@ -8245,12 +8276,22 @@ fn scouting_overview(state: State<'_, AppState>) -> Result<ScoutingOverview, Fai
     let connection = guard.as_ref().ok_or_else(not_connected)?;
     let club = scouting_club(connection)?;
     let buyer = scouting_buyer(connection, club)?;
-    let report = connection.session.squad_report(club, &connection.players)?;
+    let session = &connection.session;
+    let report = session.squad_report(club, &connection.players)?;
+    // Without a tactic that can be read, neither is told: the rest of the tab does without them.
+    let plan = session.played_tactic(club, 0).ok().flatten().and_then(|tactic| {
+        let squad = session.eleven_squad(club, 0, &connection.players, true).ok()?;
+        let limits = planner::squad_limits(connection, club);
+        Some(session.transfer_plan(&tactic, &squad.squad, &buyer, limits.as_ref()))
+    });
+    let (formation, limits) = plan.map_or((None, None), |plan| (plan.formation, plan.limits));
     Ok(ScoutingOverview {
         club: club.clone(),
         transfer_budget: buyer.transfer_budget,
         wage_budget: buyer.wage_budget,
         wage_room: buyer.wage_room(),
+        formation,
+        limits,
         report,
         positions: SCOUT_POSITIONS,
         roles: ROLES,
@@ -8275,37 +8316,6 @@ fn scouting_suggest(state: State<'_, AppState>, request: ScoutRequest) -> Result
         .map(|(slots, squad)| fmlibre_core::ElevenOf { slots, squad: &squad.squad });
     let (players, clubs, humans) = (&connection.players, &connection.clubs, &connection.human_clubs);
     Ok(session.scout(&request, &buyer, players, clubs, humans, eleven)?)
-}
-
-/// What `best_eleven` answers: the club, the places of its first team's tactic with their first and second choices,
-/// the first choices' total fit, and the players left out as injured or banned.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct BestElevenAnswer {
-    club: ClubSummary,
-    #[serde(flatten)]
-    eleven: fmlibre_core::BestEleven,
-    left_out: Vec<fmlibre_core::Unavailable>,
-}
-
-/// The best eleven of the human manager's club for the tactic its first team plays, read through the game's tactics
-/// manager (no pass over memory): the squad is the team's players who play for it, the injured and the banned left out
-/// unless `with_unavailable`. Fails with `scouting.noTactic` where the tactic cannot be read. Only reads memory.
-#[tauri::command(async)]
-fn best_eleven(state: State<'_, AppState>, with_unavailable: bool) -> Result<BestElevenAnswer, Failure> {
-    let guard = state.lock()?;
-    let connection = guard.as_ref().ok_or_else(not_connected)?;
-    let club = scouting_club(connection)?;
-    let slots = connection
-        .session
-        .team_slots(club, 0)?
-        .ok_or_else(|| Failure::new("scouting.noTactic", "The game has no tactic for this team."))?;
-    let squad = connection.session.eleven_squad(club, 0, &connection.players, with_unavailable)?;
-    Ok(BestElevenAnswer {
-        club: club.clone(),
-        eleven: fmlibre_core::best_eleven(&slots, &squad.squad),
-        left_out: squad.left_out,
-    })
 }
 
 /// The players of one list of opportunities (contracts running out, release clauses below a player's value, unhappy
@@ -9252,6 +9262,7 @@ pub fn run() {
             app.manage(DataFolders {
                 history: data.as_ref().map(|folder| folder.join(HISTORY_FOLDER)),
                 timeline: data.as_ref().map(|folder| folder.join(TIMELINE_FOLDER)),
+                watch: data.as_ref().map(|folder| folder.join(WATCH_FOLDER)),
                 careers: data.as_ref().map(|folder| folder.join(careers::CAREERS_FILE)),
                 templates: data.as_ref().map(|folder| folder.join(TEMPLATES_FILE)),
             });
@@ -9458,7 +9469,22 @@ pub fn run() {
             club_squads,
             scouting_overview,
             scouting_suggest,
-            best_eleven,
+            planner::squad_plan,
+            planner::transfer_plan,
+            planner::place_plan,
+            planner::read_squad_limits,
+            planner::wonderkids,
+            planner::youth_quality,
+            planner::player_future,
+            planner::prospects,
+            watching::watch_lists,
+            watching::watch_news,
+            watching::watch_list,
+            watching::create_watch_list,
+            watching::rename_watch_list,
+            watching::delete_watch_list,
+            watching::watch_players,
+            watching::read_notices,
             scouting_opportunities,
             scouting_similar,
             role_fit,
@@ -9494,7 +9520,13 @@ mod tests {
     /// every command is an `async fn`, or marked `#[tauri::command(async)]`. Restarting the app is the one that stays.
     #[test]
     fn no_command_runs_on_the_windows_thread() {
-        let sources = [include_str!("lib.rs"), include_str!("bridge.rs"), include_str!("self_update.rs")];
+        let sources = [
+            include_str!("lib.rs"),
+            include_str!("bridge.rs"),
+            include_str!("planner.rs"),
+            include_str!("self_update.rs"),
+            include_str!("watching.rs"),
+        ];
         let mut on_window = Vec::new();
         for source in sources {
             let lines: Vec<&str> = source.lines().collect();
