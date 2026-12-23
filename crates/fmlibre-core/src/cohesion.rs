@@ -170,8 +170,8 @@ fn entries(c: &CohesionLayout, begin: u64, bytes: &[u8]) -> Vec<Entry> {
 /// What the health check asks of a player's list of cohesion entries, from its bytes: whether every entry is for a
 /// club or a nation, with a value the game keeps, and whether one is for the club whose index is `club`.
 ///
-/// The game keeps 1–100 for a club. For its first days a new career also holds national teams at 0: 585 entries among
-/// 48,415 players in one, 869 among 46,858 in another. A club at 0 does not pass: the bytes after the value are 0 for
+/// The game keeps 1–100 for a club. A new career also starts with national teams at 0 (590 entries among 50,098 players
+/// in one), which the game raises to 1 some days later. A club at 0 does not pass: the byte after the value is 0 for
 /// every club, so a value read there by mistake would.
 pub(crate) fn list_holds(c: &CohesionLayout, bytes: &[u8], club: i32) -> (bool, bool) {
     let entries = entries(c, 0, bytes);

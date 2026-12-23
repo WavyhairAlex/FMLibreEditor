@@ -623,7 +623,9 @@ the Mac:
   nation, a `u8` kind at `+4` (1 a club, 2 a nation) and the `i8` cohesion at `+5`, from 1 to 100 (a nation's can
   be 0 in a new career, see below). The byte at `+6` is 0 for a club. With a nation it looks to be 1 for a country
   abroad he has played club football in and 0 for his national team: so it is in all the lists of Arsenal's senior
-  players on 3 August 2026 that have a nation, 23 of 25 (Gabriel: England 100 with a 1, Brazil 95 with a 0).
+  players on 3 August 2026 that have a nation, 23 of 25 (Gabriel: England 100 with a 1, Brazil 95 with a 0). The byte
+  at `+7` looks to be padding: it was 0 but in a career just started on Steam, where 312 of the 66,903 entries for
+  clubs held `0x23` to `0x25`.
 - An entry names a club by the `i32` at club `+0x8`. On the Steam save (25 July 2026): Arsenal 331, Manchester United
   408, Barcelona 1152, Juventus 738, Benevento 1522.
 - Kobbie Mainoo's list there reads `98010000015b0000 8b00000002470000`: 91 with Manchester United, and 71 with
@@ -669,18 +671,19 @@ club. On this save 1,663 of 1,663 lists held, and 1,259 had one.
 starts with some players' entries for their national team at 0 (Hugo Lloris's for France, Keisuke Honda's for
 Japan), so it failed or passed there by how many of them its sample of 2,000 players held:
 
-| Game Pass 0.9.2701.0, first day | Players | Entries at 0 | Lists that held, before | Now |
+| First day of the career | Players | Entries at 0 | Lists that held, before | Now |
 |---|---|---|---|---|
-| 13 July 2026, a Turkish club | 48,415 | 585 | 1,758 of 1,782 (98.7%): failed | 1,782 of 1,782 |
-| 13 July 2026, no club, men's leagues of five countries | 35,149 | 415 | 1,702 of 1,717 (99.1%): passed | 1,717 of 1,717 |
-| 3 August 2026, an English women's club | 46,858 | 869 | 1,698 of 1,726 (98.4%): failed | 1,726 of 1,726 |
+| Steam 27314995, 13 July 2026, Cardiff | 50,098 | 590 | 1,740 of 1,763 (98.7%): failed | 1,763 of 1,763 |
+| Game Pass 0.9.2701.0, 13 July 2026, a Turkish club | 48,415 | 585 | 1,758 of 1,782 (98.7%): failed | 1,782 of 1,782 |
+| Game Pass, 13 July 2026, no club, men's leagues of five countries | 35,149 | 415 | 1,702 of 1,717 (99.1%): passed | 1,717 of 1,717 |
+| Game Pass, 3 August 2026, an English women's club | 46,858 | 869 | 1,698 of 1,726 (98.4%): failed | 1,726 of 1,726 |
 
-- Every one was for a nation, with 0 at `+6`. No club's entry was at 0, of 62,287 in the third career. The 869 were
-  mostly older players' (a median age of 32), but 80 were under 24.
-- They do not last. In the second career all 415 were there on 15 July and none was at 0 on 20 July. The first
-  career had none on 14 August.
+- Every one was for a nation, with 0 at `+6`, and no club's entry was at 0. The 869 were mostly older players' (a median
+  age of 32), but 80 were under 24.
+- They do not last. On Steam all 590 were at 0 up to 16 July and none on 17 July: the game had raised them to 1, as
+  Lloris's list and Eiji Kawashima's show. In the third career all 415 were there on 15 July and none on 20 July.
 - The three diagnostics in the issues that show the check failing are from such days too: 23 June (#274), 5 July
-  (#428) and 13 July 2026 (#427).
+  (#428) and 13 July 2026 (#427, a career with Cardiff on this Steam build).
 
 `fmlibre-probe cohesion` without a club counts all of this, and lists the players whose entries the check used to
 refuse.
