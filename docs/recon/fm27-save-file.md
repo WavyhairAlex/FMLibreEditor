@@ -1,8 +1,8 @@
 # The file a save is in
 
-Read on FM 27.2.0 (Game Pass 0.9.2667.0, Windows), 2026-12-15, with a save loaded from the documents folder. Only
-read: no save was made or loaded for this, so what the game does to the path when it saves under another name, or
-loads another save, is not seen yet.
+Read on FM 27.2.0 (Game Pass 0.9.2667.0, Windows), 2026-12-15, with a save loaded from the documents folder, and on
+FM 27.2.1 (Game Pass 0.9.2701.0), 2026-12-23, while saves were loaded from the computer and from the cloud, a game was
+saved under another name and new ones were begun.
 
 ## Why
 
@@ -11,7 +11,7 @@ storefront and the UIDs of the human managers, so a copy kept as a test save sha
 speeds and history of the career it was copied from (#350). Nothing the editor reads of the save itself differs
 between the two. The file they are in does.
 
-## Where the game keeps it
+## Where the game keeps the path
 
 The game holds the path of the save's file as one of its own strings, with forward slashes:
 
@@ -46,32 +46,74 @@ no chain of pointers to follow.
 The name without its folder and `.fm` is also there as UTF-16, seven times, as strings of the interface's managed
 side.
 
+## Whose path it is
+
+The two strings are two settings, both of the save last loaded or saved. The game reads its settings when it starts and
+keeps them in memory:
+
+- in `%LOCALAPPDATA%\Sports Interactive\Football Manager 27\Preferences\version 6`, `last_saved_game.xml` (`lasg`):
+  the string held once. The Steam edition writes it. The Game Pass edition reads it and leaves it as it is;
+- in the folder of the player's account in that one, `last_saved_game.xml`, `last_saved_career.xml` and
+  `last_saved_career_like.xml` (`lasg`, `lsCa`, `lsCL`): the string held three times. The Game Pass edition writes them
+  at every load and every Save Game As.
+
+So a computer that has both editions keeps the path of a save of the other's in memory as long as the game runs, and a
+path there is not always the loaded save's. On 0.9.2701.0:
+
+| The game has | Paths in memory | Name in the save system |
+|---|---|---|
+| a save from the computer | its own, and that of the Steam edition's last save | its own |
+| the Load Game list open | those of the saves listed as well, held by nobody | the loaded save's |
+| another save loaded, or the game saved under another name | the new one's at once, in the account's settings | the new one's at once |
+| a save from the cloud | the account's settings hold its name alone; the path of the copy the game read it from, `.../AppData/Local/Sports Interactive/Football Manager 27/Temporary/<name>.fm`, which stays there after another save is loaded | its own |
+| a new game, not saved yet | that of the save before it, in the account's settings | none |
+
+## What the game calls the loaded save
+
+The game's one object of the class `SAVE_SYSTEM` is there while a game is loaded, and a static of the plugin points at
+it (`game_plugin.dll+0x544DC50` on 0.9.2701.0, 0x50 after the second static of `GAME_UI`):
+
+```
++0x18  ->  the folder of the saves on the computer, a sicore::PATH_ITEM_WINDOWS
++0x28  ->  the name of the loaded save, a string as above: its file's name without .fm, a copy's with its mark;
+           0 while a new game has not been saved
+```
+
+The name and the file's are the same: the game does not let characters that no file's name can hold be typed.
+
 ## How the editor finds it
 
-By what it is. In all of the game's memory (5 GB) `.fm` followed by a zero came up eight times. Two of them were
-strings of the game's with the right length before them: the two copies of the path. The other six were the ends of
-other texts and of file names in the plugin's data.
+The path is found by what it is. In all of the game's memory (5 GB) `.fm` followed by a zero came up eight times. Two
+of them were strings of the game's with the right length before them: the two copies of the path. The other six were the
+ends of other texts and of file names in the plugin's data.
 
-`Session::save_file` (`save_file.rs`) makes one pass over the game's data, as the pass for objects by class does,
-and takes each text that ends in `.fm` and a zero, has its own length just before it, at least one holder before
-that, and a slash in it. It took 0.6 s here. Where it finds no such text, or the paths of more than one save, it says
-that it does not know the file, and the app asks the user instead of guessing.
+`Session::save_file` (`save_file.rs`) asks the save system for the loaded save's name first (`Session::loaded_save`):
+it asks each object the plugin's data points at for its class, takes the one `SAVE_SYSTEM`, and checks that it keeps a
+folder where one is expected. That took 0.01 s. Then it makes one pass over the game's data, as the pass for objects by
+class does, and takes each text that ends in `.fm` and a zero, has its own length just before it, at least one holder
+before that, and a slash in it (0.4 to 0.6 s). Of those, the path of the save's name is the save's, whatever the case
+and the marks of its copies. A new game not saved yet has none. Where the save system cannot be read, or is laid out
+otherwise, a path is the save's if no other save's is there.
 
-The probe prints it: `fmlibre-probe save-file`.
+Where that leaves no path, or the paths of more than one save, it says that it does not know the file, and the app asks
+the user instead of guessing.
+
+The probe prints both: `fmlibre-probe save-file`.
 
 ## What tells two saves apart
 
 The folder and the name, whatever the case and the slashes. The game adds ` (v02)`, ` (v03)` to the copies it keeps
 of a save as it saves over and over (rolling saves), sometimes more than once (`<name> (v03) (v02).fm` was among
-the saves seen): those marks are left out, so the copies of one save are one save.
+the saves seen): those marks are left out, so the copies of one save are one save. A save in the cloud is told by the
+folder of its copy, so one of the same name on the computer is another save. With the paths of both in memory, as after
+loading one and then the other, the editor asks.
 
 ## Not known yet
 
-- Whether the path follows Save As at once, and what the game holds after its Load game list was open, which
-  lists every save. More than one live path makes the editor ask.
-- A new game that has not been saved: no path is expected, and the editor asks.
-- Steam on Windows, and a save kept in the Game Pass cloud, whose saves are containers and not files in the
-  documents folder.
+- The save system on Steam on Windows. The statics around it are as far apart there as on Game Pass, and where it is
+  not found, or is laid out otherwise, the editor goes by the paths alone.
+- A new game saved to the cloud for the first time: whether the path of a copy is in memory before the save has been
+  loaded from there. Where it is not, the editor asks.
 
 ## macOS
 
@@ -82,4 +124,5 @@ its strings with the length before the text, and `Session::save_file` finds it a
 /Users/<user>/Library/Application Support/Sports Interactive/Football Manager 27/games/<name>.fm
 ```
 
-A name with letters outside ASCII is held as UTF-8 and read whole.
+A name with letters outside ASCII is held as UTF-8 and read whole. The save system has not been read there, so the
+editor goes by the paths alone.

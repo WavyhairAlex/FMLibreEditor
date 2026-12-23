@@ -375,6 +375,16 @@ player_person = 0x290     # in a player: u32, the game's id of the person (Ronal
 class = "game_plugin::GAME_UI"
 loads = 0x100             # u64, the saves loaded since the game started
 
+# The game's one object of the class SAVE_SYSTEM, there while a game is loaded, which a static of the plugin points at
+# (docs/recon/fm27-save-file.md). It holds the name of the loaded save, which tells the save's own path from the paths
+# of other saves in the game's memory. Read on Game Pass 0.9.2701.0 after loading saves from the computer and from the
+# cloud, after Save Game As, with the Load Game list open and in a new game not saved yet.
+[save_system]
+class = "SAVE_SYSTEM"
+folder = 0x18             # -> the folder of the saves on the computer, of the class below
+folder_class = "sicore::PATH_ITEM_WINDOWS"
+name = 0x28               # -> the save's name, its file's without .fm; 0 while a new game has not been saved
+
 # What a human manager has picked for his club, laid out as on macOS (see layout-macos.toml): the match engine's
 # prepared tactics, objects whose 26 slots hold the game's person ids (a player's `player_person`), the starting
 # eleven in the order of the formation's positions, then the substitutes; an empty slot holds 0xFFFFFFFF. Each object

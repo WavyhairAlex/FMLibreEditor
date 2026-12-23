@@ -58,6 +58,10 @@ pub struct Layout {
     /// The game's own object, which counts the saves it has loaded; only in the layouts it has been checked in.
     #[serde(default)]
     pub game: Option<GameLayout>,
+    /// The game's save system, which holds the name of the save it has loaded (see `save_file.rs`); only in the layouts
+    /// it has been checked in.
+    #[serde(default)]
+    pub save_system: Option<SaveSystemLayout>,
     /// A player's cohesion with each club (see `cohesion.rs`); only in the layouts it has been checked in.
     #[serde(default)]
     pub cohesion: Option<CohesionLayout>,
@@ -455,6 +459,22 @@ pub struct GameLayout {
     pub class: String,
     /// The `u64` count of the saves the game has loaded since it started.
     pub loads: u64,
+}
+
+/// The game's one object of its class (`SAVE_SYSTEM` in FM27), there while a game is loaded, which a static of the game
+/// plugin points at. No build profile places it: it is found by its class among what the plugin's data points at.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaveSystemLayout {
+    /// Its class, as written in C++, which tells it apart.
+    pub class: String,
+    /// Pointer to the folder the game keeps its saves in, an object of the class `folder_class`: what tells that a
+    /// build lays the save system out as here.
+    pub folder: u64,
+    pub folder_class: String,
+    /// Pointer to the name of the loaded save, a string of the game's: its file's name without `.fm`. 0 while the game
+    /// is a new one that has not been saved.
+    pub name: u64,
 }
 
 /// A player's cohesion entries: the second list of the record his `relations` pointer leads to, after his ties (see
@@ -1994,6 +2014,10 @@ mod tests {
             |l: &Layout| l.game.as_ref().map(|game| (game.class.clone(), game.loads)).expect("the game's object");
         assert_eq!(game(&windows), ("game_plugin::GAME_UI".to_owned(), 0x100));
         assert_eq!(game(&mac), game(&windows));
+        // The save system has been read on Windows only: on the Mac the save's file is told by its path alone.
+        let save_system = windows.save_system.as_ref().expect("the save system");
+        assert_eq!((save_system.class.as_str(), save_system.folder, save_system.name), ("SAVE_SYSTEM", 0x18, 0x28));
+        assert!(mac.save_system.is_none());
         // The game's own allocator, with the same size classes on both systems; the Mac's go on to 4,096 bytes, read
         // from the allocator itself.
         assert!(mac.heap.block_sizes.starts_with(&windows.heap.block_sizes));

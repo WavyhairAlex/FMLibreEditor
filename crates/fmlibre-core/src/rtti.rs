@@ -172,6 +172,25 @@ pub fn class_of(process: &Process, plugin: &Module, object: u64) -> Option<Strin
     String::from_utf8(name[..end].to_vec()).ok()
 }
 
+/// Those of `objects`, by their addresses, that are of `class` (as written in C++). Reads the first word of each, and
+/// the name of the class once for each vtable met.
+pub(crate) fn of_class(
+    process: &Process,
+    plugin: &Module,
+    objects: impl IntoIterator<Item = u64>,
+    class: &str,
+) -> Vec<u64> {
+    let name = mangled(class);
+    let mut vtables: HashMap<u64, bool> = HashMap::new();
+    let mut is_of_class = |object: u64| {
+        let Some(vtable) = process.read_u64(object).ok().filter(|&vtable| plugin.contains(vtable)) else {
+            return false;
+        };
+        *vtables.entry(vtable).or_insert_with(|| class_of(process, plugin, object).is_some_and(|class| class == name))
+    };
+    objects.into_iter().filter(|&object| is_of_class(object)).collect()
+}
+
 /// How many threads read the game's memory at once in [`scan_heap`]: reading is what takes the time, and the system
 /// reads for several threads at once. More than this gained nothing where it was measured.
 const SCANNERS: usize = 6;
@@ -369,6 +388,36 @@ mod tests {
             let listed = found.get(&word).is_some_and(|objects| objects.contains(&address(at)));
             assert_eq!(listed, word != between, "the word at {at}");
         }
+    }
+
+    /// An object is told by the class its vtable's locator names; one whose first word is no vtable of the plugin's, or
+    /// that cannot be read, is of none.
+    #[cfg(windows)]
+    #[test]
+    fn an_object_is_told_by_the_name_of_its_class() {
+        let process = Process::open_read(std::process::id()).expect("open this process");
+        // Memory of the test's own stands in for the plugin: two classes, 0x100 bytes apart, each with its type
+        // descriptor (the name 0x10 in), its locator at 0x60 and, at 0x80, the pointer to the locator before the vtable.
+        let mut image = vec![0u64; 0x200 / 8];
+        let base = image.as_ptr() as u64;
+        let mut put = |at: usize, data: &[u8]| {
+            for (at, &byte) in (at..).zip(data) {
+                image[at / 8] |= u64::from(byte) << (8 * (at % 8));
+            }
+        };
+        for (at, name) in [(0, ".?AVSAVE_SYSTEM@@"), (0x100, ".?AVSAVE_SYSTEM@other@@")] {
+            put(at + 0x10, name.as_bytes());
+            for (word, value) in [1, 0, 0, at as u32, 0, at as u32 + 0x60].into_iter().enumerate() {
+                put(at + 0x60 + 4 * word, &value.to_le_bytes());
+            }
+            put(at + 0x80, &(base + at as u64 + 0x60).to_le_bytes());
+        }
+        let plugin = Module { name: "test".to_owned(), base, size: 0x200, path: std::path::PathBuf::new() };
+        let heap = [base + 0x88, base + 0x188, 0, base + 0x88, base + 0x1000];
+        let address = |at: usize| &raw const heap[at] as u64;
+        let objects = (0..heap.len()).map(address).chain([8]);
+        assert_eq!(of_class(&process, &plugin, objects, "SAVE_SYSTEM"), [address(0), address(3)]);
+        assert_eq!(std::hint::black_box(&image).len(), 0x40);
     }
 
     /// A class's name right after other bytes, as game_plugin keeps `game_plugin::GAME_UI`'s, is found by the type

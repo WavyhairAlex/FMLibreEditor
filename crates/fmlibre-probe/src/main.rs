@@ -14,12 +14,12 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use fmlibre_core::{
     ATTRIBUTE_GROUPS, ArrayCandidate, ArrayRvas, ArraySource, AttributeBound, BuildProfile, Buyer, CaptainRole,
     ClubIndex, Entity, ExportFormat, ExportHeader, Exported, Field, FmDate, Found, GAME_EXE, GAME_PLUGIN, GameInfo,
-    GamePictures, GraphicsIndex, Kind, Loan, LoanDeal, MANAGER, Manager, MoveTerms, NameKind, PERSONALITY, POSITIONS,
-    PersonNames, Picture, PlayerFilter, PlayerIndex, PlayerOrder, PlayerSort, PrizeAmount, PrizeMoney, PrizeStage,
-    ProfileNotes, Purpose, STAFF_ATTRIBUTE_GROUPS, SUPPORTER_MIX, SUPPORTER_TRAITS, Scale, ScanOptions, ScoutOrder,
-    ScoutRequest, Season, Session, SessionError, SponsorshipReadError, SquadRule, StaffIndex, StrongFoot, Target, Tie,
-    TieTarget, TransferShares, date_line, diagnostics_report, finance_line, find_game, job_name, layout_line,
-    manager_line, nations, profile_text, retirement_line, saves_loaded_line, scan_object_arrays,
+    GamePictures, GraphicsIndex, Kind, LoadedSave, Loan, LoanDeal, MANAGER, Manager, MoveTerms, NameKind, PERSONALITY,
+    POSITIONS, PersonNames, Picture, PlayerFilter, PlayerIndex, PlayerOrder, PlayerSort, PrizeAmount, PrizeMoney,
+    PrizeStage, ProfileNotes, Purpose, STAFF_ATTRIBUTE_GROUPS, SUPPORTER_MIX, SUPPORTER_TRAITS, Scale, ScanOptions,
+    ScoutOrder, ScoutRequest, Season, Session, SessionError, SponsorshipReadError, SquadRule, StaffIndex, StrongFoot,
+    Target, Tie, TieTarget, TransferShares, date_line, diagnostics_report, finance_line, find_game, job_name,
+    layout_line, manager_line, nations, profile_text, retirement_line, saves_loaded_line, scan_object_arrays,
     secondary_nation_names, sort_players, trained_names,
 };
 #[cfg(target_os = "macos")]
@@ -783,8 +783,9 @@ enum Command {
         /// The club's UID.
         club: u32,
     },
-    /// Show the file the game has its save in, as the editor finds it among the game's strings: its path, the name
-    /// the user gave the save, and what tells it from another save's. Only reads memory.
+    /// Show the name of the save the game has loaded, as the game holds it, and the file it has it in, as the editor
+    /// finds it among the game's strings: its path, the name the user gave the save, and what tells it from another
+    /// save's. Only reads memory.
     SaveFile,
     /// List the matches the game has arranged, as the app reads them to tell a team's match day: those of the club
     /// with this UID, team by team, or without one those of the game's day. Only reads memory.
@@ -7617,15 +7618,22 @@ fn teams(session: &Session, uid: u32) -> Result<()> {
     Ok(())
 }
 
-/// `save-file`: the file the game has its save in, found as the app finds it, and how long the pass over the game's
-/// memory took.
+/// `save-file`: what the game says of the save it has loaded, the file it has it in, found as the app finds it, and how
+/// long each took.
 fn save_file(session: &Session) -> Result<()> {
-    let started = std::time::Instant::now();
+    let started = Instant::now();
+    let loaded = match session.loaded_save() {
+        Some(LoadedSave::Named(name)) => format!("\"{name}\""),
+        Some(LoadedSave::NotSaved) => "a new game, not saved yet".to_owned(),
+        None => "the game does not say here".to_owned(),
+    };
+    println!("Loaded save: {loaded} (read in {:.2} s)", started.elapsed().as_secs_f32());
+    let started = Instant::now();
     match session.save_file() {
         Some(file) => println!("{}\n  name: {}\n  key:  {}", file.path, file.name, file.key()),
-        None => println!("The game holds no save file's path, or the paths of more than one save."),
+        None => println!("The game holds no path of that save, or more than one that could be its."),
     }
-    println!("(read in {:.1} s)", started.elapsed().as_secs_f32());
+    println!("(read in {:.2} s)", started.elapsed().as_secs_f32());
     Ok(())
 }
 
