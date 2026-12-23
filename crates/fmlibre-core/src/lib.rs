@@ -23,6 +23,7 @@ mod export;
 mod familiarity;
 mod filter;
 mod fixtures;
+mod formations;
 mod game;
 mod game_pictures;
 mod graphics;
@@ -38,6 +39,7 @@ mod national;
 mod next_sale;
 mod object_pool;
 mod open_profile;
+mod outlook;
 mod own_memory;
 mod players;
 mod prize_money;
@@ -57,6 +59,7 @@ mod session;
 mod signing;
 mod sponsorship;
 mod squad;
+mod squad_limits;
 mod squad_report;
 mod stadium_name;
 mod staff;
@@ -66,13 +69,17 @@ mod tactical_areas;
 mod text;
 mod timeline;
 mod transfer;
+mod transfer_plan;
 mod tree;
 mod unity;
+mod watch;
+mod wonderkids;
 mod youth_intake;
 
 pub use arranged::{Arranged, ArrangedPlan, LoanDeal, TransferShares, season_loan_end};
 pub use best_eleven::{
-    BestEleven, ElevenPick, ElevenPlace, ElevenSquad, PlaceFit, Unavailable, best_eleven, eleven_gain, place_fit,
+    Averages, BestEleven, ElevenPick, ElevenPlace, ElevenSquad, MOST_RANKED, PlaceFit, Raise, Ranked, Spare, SquadPlan,
+    Unavailable, best_eleven, eleven_gain, place_fit, squad_plan,
 };
 pub use calibrate::{ArrayRef, EntityArrays, calibrate};
 pub use clauses::{
@@ -107,6 +114,7 @@ pub use filter::{
     StaffSort, StrongFoot, sort_players, sort_players_by, sort_staff, sort_staff_by,
 };
 pub use fixtures::{FixtureError, Fixtures, Match};
+pub use formations::{FORMATIONS, FormationFit, FormationPlayer, formation_name};
 pub use game::{GAME_EXE, GAME_PLUGIN, GameInfo, Storefront};
 pub use game_pictures::GamePictures;
 pub use graphics::{GraphicsCounts, GraphicsIndex, Picture, logo_accent};
@@ -128,6 +136,10 @@ pub use national::{
 pub use next_sale::{ClubSaleShares, NextSale, NextSaleError, OWED, OwedClubs, PAID, SaleShare};
 pub use object_pool::ObjectPool;
 pub use open_profile::{OpenProfile, open_profile, page_history};
+pub use outlook::{
+    Character, FutureProfile, FutureYear, NEAR_POTENTIAL, Outlook, Prospect, Recent, Scenario, TraitEffect, ValueModel,
+    YEARS_AHEAD, YearAhead, decides_growth, future_profile, value_ahead,
+};
 pub use players::{
     Nation, PLAYABLE_RATING, PlayerIndex, PlayerSummary, TieNames, fill_tie_names, is_woman, nations, read_players,
 };
@@ -166,6 +178,7 @@ pub use session::{
 pub use signing::NewContract;
 pub use sponsorship::{Sponsorship, SponsorshipReadError, SponsorshipUnavailable, kind_name as sponsorship_kind_name};
 pub use squad::{CaptainPlan, CaptainRole, CaptainSet, ClubTeam, LinkedTeam, Loan, SquadMember};
+pub use squad_limits::{LimitCount, LimitScope, Passport, SquadLimit, SquadLimits};
 pub use squad_report::{Departure, DepartureAction, DepartureReason, DepthLine, DepthPlayer, DepthStatus, SquadReport};
 pub use stadium_name::{StadiumName, StadiumRename};
 pub use staff::{
@@ -182,8 +195,19 @@ pub use substitutes::{
 pub use tactical_areas::area_options;
 pub use text::{fold, is_name_like, read_fm_string, read_name_entry};
 pub use timeline::{
-    DEVELOPMENT_GIVEN, Earlier, Progress, RECORD_EVERY_DAYS, Timeline, timeline_fields, timeline_values,
+    DEVELOPMENT_GIVEN, Earlier, Lately, Progress, RECORD_EVERY_DAYS, Timeline, timeline_fields, timeline_values,
 };
 pub use transfer::{Amounts, ClubMoney, ClubMove, FeePlan, MAX_FEE, MoveError, MovePlan, MoveTerms, Paid, RoomMaker};
+pub use transfer_plan::{
+    Candidate, PLANNED_WEEKS, PlacePlan, PlanMember, PlanMove, PlanRequest, PlannedPlace, TransferPlan,
+};
 pub use tree::Tree;
+pub use watch::{
+    Keeps, MOST_LISTS, MOST_NOTICES, MOST_WATCHED, Notice, NoticeKind, OwnClub, Told, Watch, WatchList, Watched,
+    WatchedRow, World,
+};
+pub use wonderkids::{
+    Gained, SALE_YEARS, Talent, Wonderkid, WonderkidOrder, WonderkidRequest, Wonderkids, YouthClub, YouthNation,
+    YouthQuality,
+};
 pub use youth_intake::{City, INTAKE_AGE, Intake, IntakePlayer, IntakeTeam, MADE_BY_GAME, YouthIntakes};

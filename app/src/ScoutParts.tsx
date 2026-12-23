@@ -3,11 +3,12 @@
 // into words.
 
 import { type ReactNode } from "react";
-import { formatMoney, formatWage } from "./format";
+import { formatMoney, formatNumber, formatWage } from "./format";
 import { InfoTip } from "./InfoTip";
 import { profileText, scoutingText as text, wagePerPeriodShort } from "./labels";
 import { ClubLogo, PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
 import { tierOf } from "./PositionPitch";
+import { MoreButton } from "./WatchMenu";
 import type {
   DepartureReason,
   DepthStatus,
@@ -134,7 +135,11 @@ export function ClubLine({ player, owner }: { player: PlayerSummary; owner?: { u
     );
   }
   if (player.club === null || player.clubUid === null) {
-    return <span className="scout-club-line muted">{text.freeAgent}</span>;
+    return (
+      <span className="scout-club-line muted">
+        <span className="name-text">{text.freeAgent}</span>
+      </span>
+    );
   }
   return (
     <span className="scout-club-line" title={player.club}>
@@ -144,13 +149,23 @@ export function ClubLine({ player, owner }: { player: PlayerSummary; owner?: { u
   );
 }
 
+/** The band of a fit, or of any other share of a hundred: 4 is good, 1 is poor. */
+export const fitBand = (fit: number): 1 | 2 | 3 | 4 => (fit >= 70 ? 4 : fit >= 60 ? 3 : fit >= 50 ? 2 : 1);
+
+/** A fit to one decimal: "67.8". */
+export const oneDecimal = (value: number) =>
+  formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** What a fit rises or falls by, to one decimal: "+1.6", "−0.4". */
+export const signedDecimal = (value: number) =>
+  formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
+
 /** A small bar and the number it stands for. */
 export function FitBar({ fit, title }: { fit: number; title?: string }) {
-  const level = fit >= 70 ? "good" : fit >= 50 ? "ok" : "poor";
   return (
     <div className="scout-fit" title={title}>
       <span className="scout-bar" aria-hidden="true">
-        <span className={level} style={{ width: `${Math.max(0, Math.min(100, fit))}%` }} />
+        <span data-band={fitBand(fit)} style={{ width: `${Math.max(0, Math.min(100, fit))}%` }} />
       </span>
       <span className="num">{Math.round(fit)}</span>
     </div>
@@ -208,11 +223,15 @@ export interface ReportAsk {
   pick: ScoutPick;
 }
 
-/** What the three actions of a row of found players do; one left out is not offered. */
+/** What the actions of a row of found players do; one left out is not offered. */
 export interface RowHandlers {
   onCompare?: () => void;
   onSimilar?: () => void;
   onReport?: () => void;
+  /** Plans his transfer in the planner. */
+  onPlan?: () => void;
+  /** Shows what he may become. */
+  onFuture?: () => void;
 }
 
 /** The roles of one phase that are played at a position (a position key), its own line first. */
@@ -274,12 +293,23 @@ function ReportIcon() {
 
 /**
  * The actions at the end of a row of players the scout found: compare him with the club's best player at his
- * position, find players like him, and his scout report. Each says whom it is about to assistive technology.
+ * position, find players like him, his scout report, and a menu with the same and more: it plans his transfer and puts
+ * him in the watch lists. Each says whom it is about to assistive technology. `compact` leaves the menu alone, as a
+ * narrow window does (see App.css).
  */
-export function RowActions({ name, onCompare, onSimilar, onReport }: RowHandlers & { name: string }) {
+export function RowActions({
+  player,
+  compact = false,
+  onCompare,
+  onSimilar,
+  onReport,
+  onPlan,
+  onFuture,
+}: RowHandlers & { player: { uid: number; name: string }; compact?: boolean }) {
+  const { name } = player;
   return (
     <div className="scout-row-actions">
-      {onCompare && (
+      {onCompare && !compact && (
         <button
           type="button"
           className="icon-button"
@@ -292,7 +322,7 @@ export function RowActions({ name, onCompare, onSimilar, onReport }: RowHandlers
           <CompareIcon />
         </button>
       )}
-      {onSimilar && (
+      {onSimilar && !compact && (
         <button
           type="button"
           className="icon-button"
@@ -304,7 +334,7 @@ export function RowActions({ name, onCompare, onSimilar, onReport }: RowHandlers
           <SimilarIcon />
         </button>
       )}
-      {onReport && (
+      {onReport && !compact && (
         <button
           type="button"
           className="icon-button"
@@ -317,6 +347,16 @@ export function RowActions({ name, onCompare, onSimilar, onReport }: RowHandlers
           <ReportIcon />
         </button>
       )}
+      <MoreButton
+        player={player}
+        items={[
+          ...(onCompare ? [{ id: "compare", label: text.actions.compare, dialog: true, run: onCompare }] : []),
+          ...(onSimilar ? [{ id: "similar", label: text.actions.similar, run: onSimilar }] : []),
+          ...(onReport ? [{ id: "report", label: text.actions.report, dialog: true, run: onReport }] : []),
+          ...(onPlan ? [{ id: "plan", label: text.actions.plan, run: onPlan }] : []),
+          ...(onFuture ? [{ id: "future", label: text.actions.future, dialog: true, run: onFuture }] : []),
+        ]}
+      />
     </div>
   );
 }

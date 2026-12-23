@@ -2173,6 +2173,10 @@ export interface ScoutingOverview {
   wageBudget: number | null;
   /** What the club can still add to its wage bill a week: the wage budget the game has left. */
   wageRoom: number | null;
+  /** The formation of the first team's tactic ("4-2-3-1"); null where the tactic cannot be read. */
+  formation: string | null;
+  /** The squad against its league's limits; null until they are read (see `read_squad_limits`). */
+  limits: LimitCount[] | null;
   report: SquadReport;
   positions: ScoutPosition[];
   roles: Role[];
@@ -2266,7 +2270,7 @@ export interface TacticSlot {
   player: number | null;
 }
 
-/** A player picked for a place of the best XI, with his fit there (1–20, one decimal) and in each phase. */
+/** A player picked for a place of an eleven, with his fit there (0–100, one decimal), with the ball and without it. */
 export interface ElevenPick {
   uid: number;
   name: string;
@@ -2275,14 +2279,313 @@ export interface ElevenPick {
   fitOut: number | null;
 }
 
-/** What `best_eleven` returns: the places of the first team's tactic with their first and second choices. */
-export interface BestEleven {
+/** How well an eleven fits its places, 0–100 to one decimal, with the ball and without it. */
+export interface Averages {
+  fit: number;
+  fitIn: number | null;
+  fitOut: number | null;
+}
+
+/** A player of the squad who can play a place, best first. */
+export interface RankedPick extends ElevenPick {
+  /** His rating (1–20) in the place's position. */
+  rating: number;
+  /** The place he has in the best eleven, or in the second one. */
+  firstAt: number | null;
+  secondAt: number | null;
+  /** The attributes that would raise his fit there most: his value, and the points of fit for one more of it. */
+  raises: { key: string; value: number; gain: number }[];
+}
+
+/** How well a formation suits the squad, each player in the roles that suit him best. */
+export interface FormationFit {
+  name: string;
+  /** Whether two holding midfielders make its midfield: the shape that shares its name with one of central ones. */
+  holding: boolean;
+  /** Its positions (position keys), and by place its best eleven. */
+  positions: string[];
+  players: ({ uid: number; name: string; fit: number; inPossession: string | null; outOfPossession: string | null } | null)[];
+  average: number;
+  secondAverage: number;
+  /** Whether it is the formation of the tactic in use. */
+  current: boolean;
+}
+
+/** What `squad_plan` returns: the squad for the tactic the first team plays. */
+export interface SquadPlan {
   club: ClubSummary;
   places: { place: TacticSlot; first: ElevenPick | null; second: ElevenPick | null }[];
-  /** The sum of the first choices' fits. */
-  total: number;
+  average: Averages;
+  secondAverage: Averages;
+  formation: string | null;
+  /** By place, the players who can play there, best first. */
+  ranked: RankedPick[][];
+  /** The players in neither eleven, with the places they can play, best first, and their fit at the first. */
+  rotation: { uid: number; name: string; fit: number; places: number[] }[];
+  /** Best first. */
+  formations: FormationFit[];
   /** The players left out as injured or banned. */
   leftOut: { uid: number; name: string; injured: boolean; banned: boolean }[];
+}
+
+/** A limit of a league the editor can count a squad against, and the UIDs of the club's players it counts. */
+export interface LimitCount {
+  /** The game's number and name for the kind of rule (see squadRules.ts). */
+  kind: number;
+  name: string;
+  scope: "squad" | "matchSquad" | "eleven";
+  /** Whether `value` is the most it allows, rather than the least it asks for. */
+  atMost: boolean;
+  value: number;
+  members: number[];
+}
+
+/** What `transfer_plan` returns: the club as a transfer is planned against it. */
+export interface TransferPlan {
+  formation: string | null;
+  places: { place: TacticSlot; pick: ElevenPick | null }[];
+  average: Averages;
+  /** Pounds; a week for the wages. */
+  transferBudget: number | null;
+  wageRoom: number | null;
+  squad: { uid: number; name: string; position: string; age: number | null }[];
+  /** Null until the league's rules are read (see `read_squad_limits`). */
+  limits: LimitCount[] | null;
+}
+
+/** What `place_plan` looks for. */
+export interface PlanRequest {
+  /** The place, by its index in the tactic; null for the one where the first of `uids` adds most. */
+  place: number | null;
+  /** Only players the club can pay, and only those who fit the place better than whoever has it. */
+  withinBudget?: boolean;
+  better?: boolean;
+  maxAge?: number | null;
+  /** Players to weigh whatever else is asked. */
+  uids?: number[];
+}
+
+/** Someone to sign for a place; his `gain` is what the eleven gains with him at it, wherever else he may add more. */
+export interface Candidate extends Suggestion {
+  pick: ElevenPick;
+  /** How well the eleven fits with him in it. */
+  average: Averages;
+  /** His fee and three years of his wage, pounds. */
+  cost: number | null;
+  /** For each limit, whether it would count him. */
+  counts: boolean[];
+  /** The UIDs of candidates who fit nearly as well for less, the cheapest first. */
+  alternatives: number[];
+  /** The place he would add much more at, if there is one. */
+  betterAt: number | null;
+}
+
+/** What `place_plan` returns: a signing planned for one place of the tactic. */
+export interface PlacePlan {
+  place: number;
+  /** Who has the place now, measured as the candidates are. */
+  starter: Fitting | null;
+  /** Who has the other places then, by place; null at the place itself. */
+  others: (ElevenPick | null)[];
+  /** Who drops out of the eleven, and who changes places in it. */
+  replaced: ElevenPick | null;
+  moves: { uid: number; name: string; from: number; to: number }[];
+  limits: LimitCount[] | null;
+  /** The UIDs of the squad's players who would not start, the least needed first. */
+  spare: number[];
+  candidates: Candidate[];
+}
+
+/** What decides how a player develops, 1–20. */
+export interface Character {
+  professionalism: number;
+  determination: number;
+  ambition: number;
+  naturalFitness: number;
+  injuryProneness: number;
+}
+
+/** The editor's estimate of what a player becomes. */
+export interface Outlook {
+  /** The next five years: the ability expected, and the one a fifth of outcomes each stay below or pass. */
+  years: { years: number; expected: number; low: number; high: number }[];
+  /** How likely he is to come within ten points of his potential, in percent; 100 only where he is that near now. */
+  chance: number;
+  /** How fast he grows against a typical prospect like him, in percent; null for one past growing. */
+  pace: number | null;
+  nextYear: number;
+  /** What each trait of his adds or takes in five years, in points of ability, most of all first. */
+  effects: { key: string; value: number; points: number }[];
+  /** What he gained by himself of late, and what that adds or takes; null where the records do not tell of it. */
+  recent: { gained: number; months: number; points: number } | null;
+}
+
+/** How `wonderkids` orders what it finds. */
+export type WonderkidOrder = "expected" | "chance" | "potential" | "ability" | "gained" | "profit" | "price";
+
+/** What `wonderkids` looks for. */
+export interface WonderkidRequest {
+  maxAge?: number | null;
+  minPotential?: number | null;
+  position?: string | null;
+  nation?: number | null;
+  club?: number | null;
+  withinBudget?: boolean;
+  /** Only players who came into the save in the last half year. */
+  onlyNew?: boolean;
+  order?: WonderkidOrder;
+  limit?: number;
+}
+
+export interface Wonderkid {
+  player: PlayerSummary;
+  position: string;
+  character: Character;
+  outlook: Outlook;
+  /** Of the players of his age, how many in a hundred he is better than now. */
+  betterThanPeers: number;
+  /** The ability gained in as many months; null where no record is that old. */
+  gained: { three: number | null; six: number | null; twelve: number | null };
+  /** When he came into the save, if that was in the last half year. */
+  arrived: FmDate | null;
+  own: boolean;
+  probability: number | null;
+  /** Pounds; a week for the wage. */
+  fee: number | null;
+  wage: number | null;
+  /** How far the fee is from the usual one for a player like him, in percent. */
+  price: number | null;
+  /** What he may be worth in three years, and how much more that is than the fee. */
+  valueAhead: number | null;
+  profit: number | null;
+}
+
+/** What `wonderkids` returns. */
+export interface Wonderkids {
+  clubUid: number;
+  /** Whether the career's development is recorded, which the points gained come from. */
+  recorded: boolean;
+  players: Wonderkid[];
+  found: number;
+  /** The club's training facilities, 1–20, which the estimates count on. */
+  training: number | null;
+}
+
+/** One of the players `prospects` weighs against each other. */
+export interface WeighedProspect {
+  uid: number;
+  character: Character;
+  outlook: Outlook;
+  /** For each player asked for, how likely this one is to be the better of the two in five years, in percent. */
+  better: (number | null)[];
+}
+
+export interface Talent {
+  uid: number;
+  name: string;
+  potential: number;
+}
+
+/** What `youth_quality` returns: who brings players up best. */
+export interface YouthQuality {
+  nations: {
+    nationUid: number;
+    name: string;
+    code: string | null;
+    /** The game's own youth rating, 0–200. */
+    rating: number;
+    talents: number;
+    best: Talent[];
+  }[];
+  clubs: {
+    uid: number;
+    name: string;
+    nation: string | null;
+    nationUid: number | null;
+    /** 1–20. */
+    facilities: number;
+    coaching: number;
+    recruitment: number;
+    talents: number;
+    best: Talent[];
+    /** Its place among all clubs, from 1. */
+    place: number;
+  }[];
+}
+
+/** A player as he may be: his ability, his value in pounds, and his attributes in the order of the profile's keys. */
+export interface Scenario {
+  ability: number;
+  value: number | null;
+  attributes: number[];
+}
+
+/** What `player_future` returns: a player in one to five years. */
+export interface FutureProfile {
+  uid: number;
+  outlook: Outlook;
+  character: Character;
+  training: number | null;
+  keys: string[];
+  now: Scenario;
+  years: { years: number; age: number; low: Scenario; expected: Scenario; potential: Scenario }[];
+}
+
+/** What fills a watch list by itself. */
+export type WatchKeeps = { of: "loans" } | { of: "contracts" } | { of: "youth"; club: number };
+
+export interface WatchList {
+  id: number;
+  name: string;
+  keeps: WatchKeeps | null;
+  /** The name of the club whose youngsters it keeps. */
+  club: string | null;
+  count: number;
+  /** Whom the user put in it. */
+  uids: number[];
+}
+
+export type NoticeKind = "contracts" | "valueUp" | "valueDown" | "grew" | "moved" | "youth" | "newgens";
+
+/** Something that happened to players of a list, or players the game has just made. */
+export interface WatchNotice {
+  id: number;
+  date: FmDate;
+  kind: NoticeKind;
+  /** The list the players are in; left out for players the game just made. */
+  list?: number;
+  /** At most twenty of the `count`, with the days, percent, points or potential the kind tells. */
+  players: { uid: number; name: string; amount: number; club?: string }[];
+  count: number;
+  read: boolean;
+}
+
+/** What `watch_lists` returns, and every command that changes the lists. */
+export interface WatchView {
+  lists: WatchList[];
+  /** The newest first. */
+  notices: WatchNotice[];
+  unread: number;
+  revision: number;
+  /** Whether lists can be kept: not in a save with no human manager. */
+  kept: boolean;
+}
+
+/** A row of a watch list. */
+export interface WatchedRow {
+  uid: number;
+  name: string;
+  /** Null where the save no longer has him. */
+  player: PlayerSummary | null;
+  added: FmDate | null;
+  /** Points of ability, and the percent his value moved, since he was added. */
+  gained: number | null;
+  valueChange: number | null;
+  /** Points of ability in the last three months. */
+  gainedLately: number | null;
+  contractDays: number | null;
+  /** Whether he is the manager's own: nobody to sign. */
+  own: boolean;
 }
 
 /** What `scouting_suggest` returns. */

@@ -17,9 +17,9 @@ const TIMES = 5;
  * measured. From a key until the list shows the players found; from a filter's choice until it shows those; from a
  * click on a row until the profile has read the player; from a click on a tab until its view is on show; and the
  * longest the window's own thread may be held while a command is out. Measured on a save of 69,307 players: about 80,
- * 110, 75, 27 and 40.
+ * 110, 75, 27 and 40. A command of the Scouting tab's planner, wonderkids or watch lists has a fifth of a second.
  */
-export const LIMITS = { search: 100, filter: 200, profile: 150, tab: 50, held: 100 };
+export const LIMITS = { search: 100, filter: 200, profile: 150, tab: 50, held: 100, scouting: 200 };
 
 /**
  * In the page: the stopwatch. `command` times one call of the app; `until` runs an action and waits for the page to
@@ -126,7 +126,7 @@ export async function run({ app, report, connection: c }) {
   };
 
   /** Times a command `times` times, with the window's thread watched meanwhile. */
-  const command = async (what, name, args = {}, times = TIMES) => {
+  const command = async (what, name, args = {}, times = TIMES, limit = undefined) => {
     const taken = [];
     let error = null;
     app.js(`window.smokeTiming.ping()`).catch(() => {});
@@ -138,7 +138,7 @@ export async function run({ app, report, connection: c }) {
     }
     const held = await app.js(`window.smokeTiming.stop()`);
     await sleep(30);
-    return record("command", what, taken, { held: held.worst, pings: held.count, ...(error ? { error } : {}) });
+    return record("command", what, taken, { held: held.worst, pings: held.count, limit, ...(error ? { error } : {}) });
   };
 
   /**
@@ -245,6 +245,17 @@ export async function run({ app, report, connection: c }) {
     await command("scouting: the overview", "scouting_overview");
     await command("scouting: opportunities", "scouting_opportunities", { request: { kind: "bosman", limit: 50 } });
     await command("scouting: players like one", "scouting_similar", { request: { uid: someone.uid, limit: 30 } });
+    await command("scouting: the squad for the tactic", "squad_plan", { withUnavailable: false }, TIMES, "scouting");
+    await command("scouting: the league's rules, first", "read_squad_limits", {}, 1);
+    await command("scouting: the league's rules", "read_squad_limits", {}, TIMES, "scouting");
+    await command("scouting: the transfer plan", "transfer_plan", {}, TIMES, "scouting");
+    const place = { place: 5, withinBudget: false, better: false };
+    await command("scouting: who to sign for a place", "place_plan", { request: place }, TIMES, "scouting");
+    await command("scouting: the wonderkids", "wonderkids", { request: { limit: 100 } }, TIMES, "scouting");
+    await command("scouting: the nations' and clubs' youth", "youth_quality", {}, TIMES, "scouting");
+    await command("scouting: a player's future", "player_future", { uid: someone.uid }, TIMES, "scouting");
+    await command("scouting: the watch lists", "watch_lists", {}, TIMES, "scouting");
+    await command("scouting: news of the watch lists", "watch_news", {}, TIMES, "scouting");
   } else {
     report.skip("the Scouting commands' times", "the user manages no club in this save");
   }

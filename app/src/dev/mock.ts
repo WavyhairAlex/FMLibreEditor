@@ -5,13 +5,25 @@ import { dateFromNumber, numberFromDate, plusYears, shownValue, storedValue, you
 import { GOALKEEPING, MENTAL, PHYSICAL, TECHNICAL } from "../playerAttributes";
 import { fold } from "../format";
 import {
-  bestEleven,
+  type GrowthFixtures,
+  placePlan,
+  playerFuture,
+  prospects,
+  squadLimits,
+  squadPlan,
+  transferPlan,
+  wonderkids,
+  youthQuality,
+} from "./mockPlanner";
+import {
+  humanClub as managedClub,
   scoutingOpportunities,
   scoutingOverview,
   scoutingSimilar,
   scoutingSuggest,
   youthIntakes,
 } from "./mockScouting";
+import { changeWatch, type WatchFixtures, watchedRows, watchLists, watchNews } from "./mockWatch";
 import type {
   ApplyReport,
   ArrayRef,
@@ -118,6 +130,7 @@ import type {
   ClubName,
   MovePreview,
   OpportunityRequest,
+  PlanRequest,
   MoveTerms,
   PlannedChange,
   RoomMaker,
@@ -126,6 +139,7 @@ import type {
   Line,
   Phase,
   RoleFit,
+  WonderkidRequest,
 } from "../types";
 
 /** A change as the mock keeps it: whether it can be written again is worked out when the log is listed (see `listed`). */
@@ -5836,6 +5850,33 @@ function squadProgress(uids: number[], days?: number): EarlierAbility[] {
   });
 }
 
+/** `?notactic` for a first team the game has no tactic for, and `?nolimits` for a league that does not limit the squad. */
+const noTactic = recordsAsked.has("notactic");
+const noLimits = recordsAsked.has("nolimits");
+
+/** Whether the league's rules were read (see `read_squad_limits`), and how long that takes. */
+let limitsRead = false;
+const RULES_MS = 1200;
+const limitsNow = () => (limitsRead ? (noLimits ? [] : squadLimits({ players, clubs, ratings, women })) : null);
+
+/** The ability a player gained in the last `months`, from his records; null without one that old. */
+function gainedIn(player: PlayerSummary, months: number): number | null {
+  const [before] = squadProgress([player.uid], months * 30);
+  return before === undefined ? null : player.currentAbility - before.currentAbility;
+}
+
+const growthFixtures = (): GrowthFixtures => ({ players, clubs, ratings, women, detailsOf: details, gainedIn });
+
+const watchFixtures = (): WatchFixtures => ({
+  players,
+  clubs,
+  ratings,
+  women,
+  today: GAME_DATE,
+  isLoanedOut: (player) => loanOf(player)?.parentUid === clubs[0].uid,
+  gainedIn,
+});
+
 /** How long every command takes, in milliseconds; `?slow=2000` previews what shows while something is read. */
 const COMMAND_MS = Math.max(0, Number(new URLSearchParams(window.location.search).get("slow")) || 150);
 
@@ -6575,11 +6616,70 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     case "homegrown_rules":
       return [...HOMEGROWN_RULES] as T;
     case "scouting_overview":
-      return scoutingOverview({ players, clubs, ratings, women }) as T;
+      return scoutingOverview({ players, clubs, ratings, women }, limitsNow()) as T;
     case "scouting_suggest":
       return scoutingSuggest({ players, clubs, ratings, women }, (args?.request ?? {}) as ScoutRequest) as T;
-    case "best_eleven":
-      return bestEleven({ players, clubs, ratings, women }, args?.withUnavailable === true) as T;
+    case "squad_plan":
+    case "transfer_plan":
+    case "place_plan": {
+      if (noTactic) {
+        throw failure("scouting.noTactic", "The game has no tactic for this team.");
+      }
+      const f = { players, clubs, ratings, women };
+      const ours = (args?.request as PlanRequest | undefined)?.uids
+        ?.map((uid) => players.find((p) => p.uid === uid))
+        .find((p) => p?.clubUid === managedClub(f).uid);
+      if (ours) {
+        throw failure("scout.ownPlayer", `${ours.name} is the club's player already`, { name: ours.name });
+      }
+      return (
+        command === "squad_plan"
+          ? squadPlan(f, args?.withUnavailable === true)
+          : command === "transfer_plan"
+            ? transferPlan(f, limitsNow())
+            : placePlan(f, args?.request as PlanRequest, limitsNow())
+      ) as T;
+    }
+    case "read_squad_limits":
+      // The game's rules take a second or two to read.
+      await new Promise((resolve) => setTimeout(resolve, RULES_MS));
+      limitsRead = true;
+      return true as T;
+    case "wonderkids":
+      return wonderkids(growthFixtures(), (args?.request ?? {}) as WonderkidRequest) as T;
+    case "prospects":
+      return prospects(growthFixtures(), (args?.uids as number[] | undefined) ?? []) as T;
+    case "youth_quality":
+      return youthQuality({ players, clubs, ratings, women }) as T;
+    case "player_future": {
+      const player = players.find((p) => p.uid === Number(args?.uid));
+      if (!player) {
+        throw notFound("player", Number(args?.uid));
+      }
+      return playerFuture(growthFixtures(), player) as T;
+    }
+    case "watch_lists":
+      return watchLists(watchFixtures()) as T;
+    case "watch_news":
+      return watchNews(watchFixtures()) as T;
+    case "watch_list": {
+      const rows = watchedRows(watchFixtures(), Number(args?.list));
+      if (rows === null) {
+        throw failure("watch.noList", `There is no watch list ${String(args?.list)}.`);
+      }
+      return rows as T;
+    }
+    case "create_watch_list":
+    case "rename_watch_list":
+    case "delete_watch_list":
+    case "watch_players":
+    case "read_notices": {
+      const view = changeWatch(watchFixtures(), command, args);
+      if (view === null) {
+        throw failure("watch.noList", `There is no watch list ${String(args?.list)}.`);
+      }
+      return view as T;
+    }
     case "scouting_opportunities":
       return scoutingOpportunities({ players, clubs, ratings, women }, (args?.request ?? {}) as OpportunityRequest) as T;
     case "scouting_similar":

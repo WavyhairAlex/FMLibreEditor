@@ -36,7 +36,9 @@ import * as medical from "./tests/medical.mjs";
 import * as move from "./tests/move.mjs";
 import * as moveall from "./tests/moveall.mjs";
 import * as palette from "./tests/palette.mjs";
+import * as planner from "./tests/planner.mjs";
 import * as prizes from "./tests/prizes.mjs";
+import * as prospects from "./tests/prospects.mjs";
 import * as substitutes from "./tests/substitutes.mjs";
 import * as progress from "./tests/progress.mjs";
 import * as recipes from "./tests/recipes.mjs";
@@ -53,11 +55,13 @@ import * as ties from "./tests/ties.mjs";
 import * as timing from "./tests/timing.mjs";
 import * as unknown from "./tests/unknown.mjs";
 import * as unsackable from "./tests/unsackable.mjs";
+import * as watch from "./tests/watch.mjs";
 import * as whatsnew from "./tests/whatsnew.mjs";
 
 /** In the order they run: the ones that only read first. */
 const TESTS = [
-  connect, home, dialog, palette, favourites, scouting, clubs, nationals, prizes, rules, recipes, whatsnew, progress, ability, substitutes, timing,
+  connect, home, dialog, palette, favourites, scouting, planner, prospects, watch, clubs, nationals, prizes, rules, recipes, whatsnew, progress,
+  ability, substitutes, timing,
   edit, history, mass, changes, centre,
   contract, move, arrange, lend, sign, medical, recipesapply, loan, stadium, names, staffnames, unsackable, ties,
   staff, release, moveall, tactics, best, destroy, freeze, boost, development, career, unknown,

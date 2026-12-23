@@ -1,12 +1,14 @@
 // The Scouting tab's extras: the lists of opportunities (the cards count what the core counts, every player of a list
 // is on it for its reason), players like one (from "Find a replacement"), the comparison with the club's best player
-// at the position, the scout report saved as a picture in the exports folder, the squad on a pitch, and the youth
-// intakes of the club and of another one, and the best XI for the first team's tactic with what a signing would add to
-// it. Writes nothing to the game.
+// at the position, the scout report saved as a picture in the exports folder, the squad on a pitch, what a signing
+// would add to the best XI, and the youth intakes of the club and of another one. The transfer planner and the best XI
+// have a test of their own (planner), and so have the wonderkids (prospects) and the watch lists (watch). Writes
+// nothing to the game.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, VIS } from "../lib/app.mjs";
-import { clubPlayers, humanClubs } from "../lib/witness.mjs";
+import { GROUPS, openSection, SECTION } from "../lib/scouting.mjs";
+import { humanClubs } from "../lib/witness.mjs";
 
 export const name = "scouting";
 export const writes = false;
@@ -22,24 +24,25 @@ const WHY = {
   wonderkid: ["wonderkid"],
 };
 const DIALOG = (cls) => `document.querySelector(".modal-backdrop .modal.${cls}")`;
-const SUBTAB = (id) => `document.querySelector('.scout-subtabs [data-tab="${id}"]')`;
 
 /** Days from one in-game date to another, by the calendar. */
 const days = (from, to) => (Date.UTC(to.year, to.month - 1, to.day) - Date.UTC(from.year, from.month - 1, from.day)) / 864e5;
 
-export async function run({ app, report, connection, probe }) {
+export async function run({ app, report, connection }) {
   if ((await humanClubs(app)).length === 0) {
     report.skip("the Scouting tab", "the user manages no club in this save");
     return;
   }
   await app.openTab("Scouting");
   await app.waitFor(`!!document.querySelector(".scout-subtabs")`, "the Scouting tab", 30000);
-  const tabs = await app.js(`[...document.querySelectorAll(".scout-subtabs [role=tab]")].map((t) => t.dataset.tab)`);
-  report.check(
-    "the tab has its six sections",
-    JSON.stringify(tabs) === JSON.stringify(["recommend", "opportunities", "similar", "depth", "departures", "youth"]),
-    tabs.join(", "),
-  );
+  const groups = await app.js(`[...document.querySelectorAll(".scout-groups [data-group]")].map((g) => g.dataset.group)`);
+  report.check("the tab has its four groups", groups.join() === Object.keys(GROUPS).join(), groups.join(", "));
+  for (const [group, sections] of Object.entries(GROUPS)) {
+    await openSection(app, sections[0]);
+    const tabs = await app.js(`[...document.querySelectorAll(".scout-sections [role=tab]")].map((t) => t.dataset.tab)`);
+    const expected = sections.length > 1 ? sections : [];
+    report.check(`the ${group} group has its sections`, tabs.join() === expected.join(), tabs.join(", ") || "one alone");
+  }
 
   // The lists of opportunities, as the core gives them: each player on a list for its reason.
   const today = connection.gameDate;
@@ -73,7 +76,7 @@ export async function run({ app, report, connection, probe }) {
   );
 
   // The cards say the same.
-  await app.click(SUBTAB("opportunities"), "Opportunities");
+  await openSection(app, "opportunities");
   await app.waitFor(`[...document.querySelectorAll(".scout-kind-count")].every((c) => c.textContent !== "…")`, "the counts", 30000);
   const shown = await app.js(
     `Object.fromEntries([...document.querySelectorAll(".scout-kind")].map((card) => [card.dataset.kind, card.querySelector(".scout-kind-count").textContent]))`,
@@ -115,12 +118,12 @@ export async function run({ app, report, connection, probe }) {
   }
 
   // Players like one: a replacement for a player the scout would let go.
-  await app.click(SUBTAB("departures"), "Players to let go");
+  await openSection(app, "departures");
   const replace = `${VIS}(".scout-departures .scout-replace")`;
   if (await app.js(`!!${replace}`)) {
     const who = await app.js(`${replace}.closest("tr").querySelector(".name-link").textContent`);
     await app.click(replace, `Find a replacement for ${who}`);
-    await app.waitFor(`${SUBTAB("similar")}.getAttribute("aria-selected") === "true"`, "the Similar players section");
+    await app.waitFor(`${SECTION("similar")}?.getAttribute("aria-selected") === "true"`, "the Similar players section");
     await app.waitFor(`!!document.querySelector(".scout-reference-name")`, "the player they are like", 30000);
     const reference = await app.js(`document.querySelector(".scout-reference-name").textContent`);
     report.check("Find a replacement looks for players like him", reference === who, `${reference} (expected ${who})`);
@@ -180,7 +183,7 @@ export async function run({ app, report, connection, probe }) {
   }
 
   // The squad on a pitch, and a line picked on it.
-  await app.click(SUBTAB("depth"), "Squad depth");
+  await openSection(app, "depth");
   await app.click(`document.querySelector('.scout-depth-head [data-view="pitch"]')`, "Pitch");
   await app.waitFor(`document.querySelectorAll(".scout-line-spot").length > 0`, "the pitch");
   const spots = await app.js(`document.querySelectorAll(".scout-line-spot").length`);
@@ -192,7 +195,7 @@ export async function run({ app, report, connection, probe }) {
   await app.click(`document.querySelector('.scout-depth-head [data-view="table"]')`, "Table");
   report.check("the table is a click away", await app.js(`!!document.querySelector(".scout-depth-table")`));
 
-  await bestEleven(app, report, probe);
+  await gains(app, report);
 
   await youthIntakes(app, report);
 
@@ -200,84 +203,23 @@ export async function run({ app, report, connection, probe }) {
   report.check("nothing was written", log.length === 0, `${log.length} changes`);
 }
 
-/** One decimal, as the core rounds a fit. */
-const tenth = (value) => Math.round(value * 10);
-
 /**
- * The best XI for the first team's tactic, read through the tactics manager: eleven places, each first choice a player
- * of the club and none twice, the total their sum, the roles those of the first tactic the probe finds by its pass over
- * memory, the view showing the same players; and what a signing would add, never below nothing, in its own column.
- * Skipped where the game has no tactic for the team.
+ * What a signing would add to the best XI, in the transfer advice: never below nothing, and in a column of its own.
+ * Skipped where the game has no tactic for the first team.
  */
-async function bestEleven(app, report, probe) {
-  const asked = await app.invoke("best_eleven", { withUnavailable: false });
-  if (!asked.ok && asked.error?.code === "scouting.noTactic") {
-    report.skip("the best XI", "the game has no tactic for the first team");
-    return;
-  }
-  if (!asked.ok) {
-    report.check("best_eleven answers", false, JSON.stringify(asked.error));
-    return;
-  }
-  const eleven = asked.value;
-  report.check("the best XI has eleven places", eleven.places.length === 11, `${eleven.places.length}`);
-  const firsts = eleven.places.map((p) => p.first).filter((pick) => pick !== null);
-  const own = new Set((await clubPlayers(app, eleven.club, 200)).map((p) => p.uid));
-  const uids = firsts.map((pick) => pick.uid);
-  report.check(
-    "every first choice is a player of the club, none picked twice",
-    uids.every((uid) => own.has(uid)) && new Set(uids).size === uids.length,
-    firsts.map((pick) => pick.name).join(", "),
-  );
-  const sum = firsts.reduce((total, pick) => total + tenth(pick.fit), 0);
-  report.check("the total is the sum of the first choices' fits", sum === tenth(eleven.total), `${eleven.total} (sum ${sum / 10})`);
-
-  // The roles of the places, as the probe reads the first tactic by its pass over memory.
-  const lines = probe.run(["scout", "--tactics"]).split(/\r?\n/);
-  const start = lines.findIndex((line) => /^tactic 0 /.test(line));
-  const theirs = [];
-  for (const line of start < 0 ? [] : lines.slice(start + 1)) {
-    const match = line.match(/^\s+(\d+)\s+(\S+)\s+(\S+)/);
-    if (!match) break;
-    theirs[Number(match[1])] = [match[2], match[3]];
-  }
-  const ours = eleven.places.map(({ place }) => [
-    place.inPossession ?? place.inPossessionMask,
-    place.outOfPossession ?? place.outOfPossessionMask,
-  ]);
-  report.check(
-    "the places' roles are those of the first tactic the probe finds",
-    theirs.length === 11 && ours.every((roles, i) => roles.join("/") === theirs[i]?.join("/")),
-    `${ours.map((r) => r.join("/")).join(" ")} | probe: ${theirs.map((r) => r?.join("/")).join(" ")}`,
-  );
-
-  // The view shows the same players.
-  await app.click(`document.querySelector('.scout-depth-head [data-view="eleven"]')`, "Best XI");
-  await app.waitFor(`document.querySelectorAll(".scout-eleven-place").length > 0`, "the best XI", 30000);
-  const shown = await app.js(
-    `[...document.querySelectorAll(".scout-eleven-place")].map((p) => [Number(p.dataset.index), p.querySelector(".scout-eleven-first .scout-eleven-name")?.textContent ?? null])`,
-  );
-  const named = Object.fromEntries(shown);
-  report.check(
-    "the Best XI view shows eleven places with the same first choices",
-    shown.length === 11 && eleven.places.every(({ place, first }) => named[place.index] === (first?.name ?? null)),
-    shown.map(([, name]) => name ?? "-").join(", "),
-  );
-  await app.shot("scouting-best-eleven");
-
-  // What a signing would add.
+async function gains(app, report) {
   const suggested = await app.must("scouting_suggest", { request: { position: "st", purpose: "any", limit: 30 } });
-  const gains = suggested.suggestions.filter((s) => s.gain !== undefined);
-  if (gains.length === 0) {
+  const gained = suggested.suggestions.filter((s) => s.gain !== undefined);
+  if (gained.length === 0) {
     report.skip("what a signing adds", "no suggestion carries a gain");
     return;
   }
   report.check(
     "no suggestion takes anything from the best XI",
-    gains.every((s) => s.gain >= 0),
-    gains.slice(0, 8).map((s) => `${s.player.name} +${s.gain}`).join(", "),
+    gained.every((s) => s.gain >= 0),
+    gained.slice(0, 8).map((s) => `${s.player.name} +${s.gain}`).join(", "),
   );
-  await app.click(SUBTAB("recommend"), "Transfer advice");
+  await openSection(app, "recommend");
   await app.waitFor(`${VIS}(".scout-recommend tbody tr") || ${VIS}(".scout-recommend .empty")`, "the advice", 30000);
   const column = await app.js(`!!${VIS}(".scout-recommend th.scout-col-gain") || !!${VIS}(".scout-recommend .empty")`);
   report.check("the advice shows the Gain column", column);
@@ -361,7 +303,7 @@ async function youthIntakes(app, report) {
 
   // The section: the club's newest intake (or that it has none), then the other club's, picked from the club search.
   const rows = `[...document.querySelectorAll(".scout-youth-grid tbody tr:not(.scout-youth-editor-row)")]`;
-  await app.click(SUBTAB("youth"), "Youth intake");
+  await openSection(app, "youth");
   await app.waitFor(`!!document.querySelector(".scout-youth-grid, .scout-youth-empty")`, "the youth intakes", 30000);
   if (mine.intakes.length === 0) {
     report.check("the section says the club has no intake players", await app.js(`!!document.querySelector(".scout-youth-empty")`));

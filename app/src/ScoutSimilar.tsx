@@ -66,10 +66,21 @@ interface Props {
   onOpen: (player: PlayerSummary) => void;
   onCompare: (ask: CompareAsk) => void;
   onReport: (ask: ReportAsk) => void;
+  onPlan: (player: PlayerSummary) => void;
   hidden: boolean;
 }
 
-export function ScoutSimilar({ overview, version, brief, onBrief, onOpen, onCompare, onReport, hidden }: Props) {
+export function ScoutSimilar({
+  overview,
+  version,
+  brief,
+  onBrief,
+  onOpen,
+  onCompare,
+  onReport,
+  onPlan,
+  hidden,
+}: Props) {
   const choose = (player: PlayerSummary) => onBrief({ uid: player.uid, name: player.name, position: "" });
 
   const briefKey = JSON.stringify(brief);
@@ -252,6 +263,7 @@ export function ScoutSimilar({ overview, version, brief, onBrief, onOpen, onComp
                     }),
                   onSimilar: () => choose(item.player),
                   onReport: () => onReport({ pick: pickOf(item, current.position) }),
+                  onPlan: () => onPlan(item.player),
                 })}
               />
             ))}

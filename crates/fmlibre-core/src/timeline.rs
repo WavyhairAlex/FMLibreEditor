@@ -30,6 +30,7 @@ use crate::date::FmDate;
 use crate::details::ATTRIBUTE_GROUPS;
 use crate::filter::attribute_keys;
 use crate::players::PlayerSummary;
+use crate::scouting::days_between;
 
 /// The version of a record's line. A line of another version is skipped.
 const VERSION: u8 = 1;
@@ -47,6 +48,20 @@ pub const THINNED_EVERY_DAYS: i64 = 28;
 /// A file is written anew once reading it leaves out at least one in this many of its values (see
 /// [`Timeline::rewrite_due`]): as a whole record of an older save does, most of whose values repeat those before it.
 pub const REWRITE_SHARE: usize = 4;
+
+/// The days a player's growth of late is told from (see [`Timeline::lately`]): from a record about a year before the last
+/// one, or from a later one where the records tell no more of him, down to five months. The last record is from the
+/// last month.
+const LATELY_DAYS: i64 = 365;
+const MOST_LATELY_DAYS: i64 = 548;
+const LEAST_LATELY_DAYS: i64 = 150;
+const LATEST_DAYS: i64 = 31;
+
+/// The most a player's current ability moves by itself from one record to the next, in points: by any amount of time,
+/// and for each year between them. In six years of records none grew by more in a week or two, nor by more than that in
+/// a year: what moved further was edited.
+const LEAP: f32 = 10.0;
+const LEAP_A_YEAR: f32 = 45.0;
 
 /// The most records a timeline holds: their indices fit in a point's 16 bits.
 const MOST_RECORDS: usize = u16::MAX as usize;
@@ -148,6 +163,17 @@ pub struct Earlier {
     pub uid: u32,
     pub date: FmDate,
     pub current_ability: i32,
+}
+
+/// What a player gained by himself over the last year or so of the records (see [`Timeline::lately`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lately {
+    /// The years it took him.
+    pub years: f32,
+    /// His current ability when they began.
+    pub ability: i32,
+    /// What he gained in them, or lost, without what the editor gave him under a development pace.
+    pub gained: i32,
 }
 
 impl Timeline {
@@ -471,6 +497,13 @@ impl Timeline {
         points.iter().rev().find(|point| usize::from(point.field) == field).map(|point| point.value)
     }
 
+    /// The date of the first record that holds the player `uid`, when the records began before he was there: he came
+    /// into the save by then, and after the record before it. None for one who was there from the first.
+    pub fn arrived(&self, uid: u32) -> Option<FmDate> {
+        let first = usize::from(self.players.get(&uid)?.first()?.record);
+        (first > 0).then(|| self.records[first])
+    }
+
     /// For each of the players `uids` that a record before `today` holds, his current ability at the record to compare
     /// him with: the oldest of the last `days` days, or the last one where all are older.
     pub fn earlier(&self, uids: &[u32], today: FmDate, days: i64) -> Vec<Earlier> {
@@ -509,6 +542,81 @@ impl Timeline {
                 Some(Earlier { uid, date: self.records[record], current_ability })
             })
             .collect()
+    }
+
+    /// What each of the players `uids` gained in current ability by himself since the record of [`Timeline::earlier_by`]:
+    /// `now` is what he has today. What the editor's development pace gave him is left out, and so is a player whose growth
+    /// the editor has edited since that record (`edited`, as in [`Timeline::lately`]).
+    pub fn grown(
+        &self,
+        uids: &[u32],
+        today: FmDate,
+        days: i64,
+        edited: &HashMap<u32, u64>,
+        now: impl Fn(u32) -> Option<i32>,
+    ) -> HashMap<u32, i32> {
+        let given = self.fields.iter().position(|field| field == DEVELOPMENT_GIVEN);
+        let last = self.records.partition_point(|&record| record <= today).saturating_sub(1);
+        let grown = |then: Earlier| {
+            let record = self.records.partition_point(|&record| record < then.date);
+            if edited.get(&then.uid).is_some_and(|&at| self.taken[record] < at) {
+                return None;
+            }
+            let points = self.players.get(&then.uid)?;
+            let given_by = |record: usize| given.and_then(|field| Self::value_at(points, field, record)).unwrap_or(0);
+            let by_editor = given_by(last) - given_by(record);
+            Some((then.uid, now(then.uid)? - then.current_ability - by_editor))
+        };
+        self.earlier_by(uids, today, days).into_iter().filter_map(grown).collect()
+    }
+
+    /// What each of the players `uids` gained by himself over the last year or so before `today`. Counted from after
+    /// what decides his growth was last edited: when the editor did it, in milliseconds since 1970 by the player's UID,
+    /// is `edited`; what another program did shows as a leap of his ability from one record to the next, or as another
+    /// potential. None for a player the records follow for less than five months since.
+    pub fn lately(&self, uids: &[u32], today: FmDate, edited: &HashMap<u32, u64>) -> HashMap<u32, Lately> {
+        // The day of each record, counted from today.
+        let day: Vec<i64> = self.records.iter().map(|&record| days_between(today, record)).collect();
+        let last = day.partition_point(|&day| day <= 0).checked_sub(1);
+        let Some(last) = last.filter(|&last| day[last] >= -LATEST_DAYS) else {
+            return HashMap::new();
+        };
+        let days = |from: usize, to: usize| day[to] - day[from];
+        // The newest record a year or more before the last one; the first of the year where that one is far older.
+        let day_back = day[last] - LATELY_DAYS;
+        let begun = day.partition_point(|&day| day <= day_back);
+        let begun = begun.checked_sub(1).filter(|&from| days(from, last) <= MOST_LATELY_DAYS).unwrap_or(begun);
+
+        let place = |name: &str| self.fields.iter().position(|field| field == name);
+        let (ability, potential, given) = (place(CURRENT_ABILITY), place(POTENTIAL_ABILITY), place(DEVELOPMENT_GIVEN));
+        let of = |uid: u32| {
+            let points = self.players.get(&uid)?;
+            let mut from = begun.max(usize::from(points.first()?.record));
+            if let Some(&at) = edited.get(&uid) {
+                from = from.max(self.taken.partition_point(|&taken| taken < at));
+            }
+            let (mut had, mut could) = (None, None);
+            for point in points.iter().take_while(|point| usize::from(point.record) <= last) {
+                let (record, field) = (usize::from(point.record), Some(usize::from(point.field)));
+                if field == ability {
+                    let leapt = had.replace(point.value).is_some_and(|had: i32| {
+                        let years = days(record.saturating_sub(1), record) as f32 / 365.25;
+                        (point.value - had).abs() as f32 > LEAP + LEAP_A_YEAR * years
+                    });
+                    from = if leapt { from.max(record) } else { from };
+                } else if field == potential {
+                    let another = could.replace(point.value).is_some_and(|could| could != point.value);
+                    from = if another { from.max(record) } else { from };
+                }
+            }
+            (from < last && days(from, last) >= LEAST_LATELY_DAYS).then_some(())?;
+            let at = |field: Option<usize>, record: usize| Self::value_at(points, field?, record);
+            let then = at(ability, from)?;
+            let by_editor = at(given, last).unwrap_or(0) - at(given, from).unwrap_or(0);
+            let gained = at(ability, last)? - then - by_editor;
+            Some(Lately { years: days(from, last) as f32 / 365.25, ability: then, gained })
+        };
+        uids.iter().filter_map(|&uid| Some((uid, of(uid)?))).collect()
     }
 }
 
@@ -715,6 +823,54 @@ mod tests {
         assert!(timeline.earlier_by(&[7], date(2026, 10, 1), 31).is_empty());
         // Within two months: the last record.
         assert_eq!(timeline.earlier_by(&[7], date(2026, 8, 20), 31)[0].date, date(2026, 6, 22));
+    }
+
+    #[test]
+    fn tells_what_players_gained_by_themselves_lately() {
+        // A record a month for two years; the one of month `m` taken at the time `m`.
+        let month = |m: i64| date(2026, 1, 1).plus_days(m * 30);
+        let fields = timeline_fields().len();
+        let whole = |ability: i32, potential: i32, given: Option<i32>| {
+            let mut values = vec![None; fields];
+            (values[0], values[1], values[fields - 1]) = (Some(ability), Some(potential), given);
+            values
+        };
+        let mut timeline = Timeline::new();
+        for m in 0..=24i64 {
+            let i = m as i32;
+            let mut players = vec![
+                (1, whole(100 + i, 160, None)),
+                // Edited by another program at month 16: 40 points at once, or more potential.
+                (2, whole(if i < 16 { 100 + i } else { 140 + i }, 180, None)),
+                (3, whole(100 + i, if i < 17 { 150 } else { 170 }, None)),
+                // Three points a month since month 12, two of them the editor's.
+                (4, whole(100 + 3 * i, 190, (i >= 12).then_some(2 * (i - 12)))),
+            ];
+            if m >= 21 {
+                players.push((5, whole(80, 150, None)));
+            }
+            timeline.record(month(m), m as u64, players).expect("due");
+        }
+        let today = month(24).plus_days(5);
+        let lately = |edited: &[(u32, u64)]| {
+            timeline.lately(&[1, 2, 3, 4, 5, 6], today, &edited.iter().copied().collect::<HashMap<_, _>>())
+        };
+        let found = lately(&[]);
+        let of = |uid: u32| (found[&uid].ability, found[&uid].gained, (found[&uid].years * 365.25 / 30.0).round());
+        // The record of month 11 is the newest one a year back.
+        assert_eq!(of(1), (111, 13, 13.0));
+        // From after the edits on.
+        assert_eq!(of(2), (156, 8, 8.0));
+        assert_eq!(of(3), (117, 7, 7.0));
+        assert_eq!(of(4), (133, 15, 13.0));
+        // Followed for too short a time, or not at all.
+        assert!(!found.contains_key(&5) && !found.contains_key(&6));
+        // The editor changed him between two records: from the first one after it; too lately for anything to be told.
+        assert_eq!(lately(&[(1, 15)])[&1].ability, 115);
+        assert!(!lately(&[(1, 21)]).contains_key(&1));
+        // No record of the last month.
+        assert!(timeline.lately(&[1], today.plus_days(40), &HashMap::new()).is_empty());
+        assert!(Timeline::new().lately(&[1], today, &HashMap::new()).is_empty());
     }
 
     #[test]

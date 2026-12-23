@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { call } from "./api";
 import { PlayerDevelopmentSpeed } from "./DevelopmentSpeed";
 import { formatDate, formatMoney } from "./format";
-import { ATTRIBUTE_LABELS, profileText, progressText as text, type AttributeKey } from "./labels";
+import { ATTRIBUTE_LABELS, profileText, progressText as text, scoutingText, type AttributeKey } from "./labels";
+import { PlayerFuture } from "./PlayerFuture";
 import { LOWER_IS_BETTER, type Loaded } from "./ProfileParts";
 import { SkeletonBlocks } from "./Skeleton";
 import {
@@ -116,23 +117,71 @@ export function AbilityChange({ now, earlier }: { now: number; earlier: EarlierA
   );
 }
 
+/** What the Development tab shows: how he developed so far, or what he may become (see `PlayerFuture`). */
+export type ProgressPart = "past" | "future";
+
+const PARTS: readonly ProgressPart[] = ["past", "future"];
+
+/** The part last shown: the next player's tab opens on it too, as the profile does on the tab last shown. */
+let lastPart: ProgressPart = "past";
+
+/** The part of the Development tab on show, and how to show the other; it opens at what he may become with `future`. */
+export function useProgressPart(future: boolean): [ProgressPart, (part: ProgressPart) => void] {
+  const [part, setPart] = useState<ProgressPart>(future ? "future" : lastPart);
+  const show = (next: ProgressPart) => {
+    lastPart = next;
+    setPart(next);
+  };
+  return [part, show];
+}
+
 interface ProgressTabProps {
-  /** The player's UID, for his development speed. */
+  /** The player: his UID, for his development speed and his future, and his name. */
   uid: number;
+  name: string;
+  goalkeeper: boolean;
   loaded: Loaded<PlayerProgress> | null;
+  part: ProgressPart;
+  onPart: (part: ProgressPart) => void;
 }
 
 /**
- * The Development tab of a player's profile: his development speed, a period to look back over, where the records
- * reach back far enough for a choice, his abilities and his value as lines over the game's time, and the attributes
- * that changed, the most first. With no record before today's, it says how the records come about instead.
+ * The Development tab of a player's profile: how he developed so far, or what he may become.
+ *
+ * So far: his development speed, a period to look back over, where the records reach back far enough for a choice, his
+ * abilities and his value as lines over the game's time, and the attributes that changed, the most first. With no
+ * record before today's, it says how the records come about instead.
  */
-export function ProgressTab({ uid, loaded }: ProgressTabProps) {
+export function ProgressTab({ uid, name, goalkeeper, loaded, part, onPart }: ProgressTabProps) {
   const [range, setRange] = useState<ProgressRange>(DEFAULT_RANGE);
   const progress = loaded?.details;
+  const parts = (
+    <div className="scout-segmented progress-parts" role="group" aria-label={scoutingText.future.parts.label}>
+      {PARTS.map((one) => (
+        <button
+          key={one}
+          type="button"
+          data-part={one}
+          aria-pressed={part === one}
+          onClick={() => onPart(one)}
+        >
+          {scoutingText.future.parts[one]}
+        </button>
+      ))}
+    </div>
+  );
 
+  if (part === "future") {
+    return (
+      <div className="progress-tab">
+        {parts}
+        <PlayerFuture uid={uid} name={name} goalkeeper={goalkeeper} reread={loaded} />
+      </div>
+    );
+  }
   return (
     <div className="progress-tab">
+      {parts}
       <PlayerDevelopmentSpeed
         uid={uid}
         reread={loaded}
