@@ -221,7 +221,8 @@ before trusting them.
   too (#140).
 - [ ] Cohesion for players without an entry for their club, such as some moved by an
   editor: adding one means growing the list, as ties do, since every list read was full.
-  First, whether the game gives them one later.
+  The game gives most who join a club one within two months (see the Steam macOS notes);
+  first, whether it does for a player an editor moved.
 - [x] Tactical familiarity (FMLE's "Max Tactics"): Max tactics in the squad tab, and each
   player's familiarity with the team's tactic in its table, guarded by the `tactics`
   check. The Tactical Effectiveness screen takes each of the eight areas from two places:

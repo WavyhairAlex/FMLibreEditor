@@ -323,7 +323,7 @@ list = 0x18               # the list (begin, end, capacity) in the record of rel
 size = 0x08
 index = 0x00              # i32: the club or nation the entry is for, by its index
 kind = 0x04               # u8: 1 a club, 2 a nation
-value = 0x05              # i8: the cohesion, 1..100
+value = 0x05              # i8: the cohesion, 1..100; also 0 with a nation, in a new career (#427)
 club_index = 0x08         # i32 in the club object: the index its entries name it by
 
 # Who a reason to be unhappy is about: what an entry of the record a contract's `unhappiness` points at says besides

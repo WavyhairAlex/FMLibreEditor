@@ -620,7 +620,10 @@ the Mac:
 
 - The record a player's `relations` pointer leads to (`+0x2C0`; `+0x300` on Windows) starts with the list of his
   ties (`[relation]`), and holds a second list at `+0x18`. Its entries are 8 bytes: the `i32` index of a club or a
-  nation, a `u8` kind at `+4` (1 a club, 2 a nation) and the `i8` cohesion at `+5`, from 1 to 100.
+  nation, a `u8` kind at `+4` (1 a club, 2 a nation) and the `i8` cohesion at `+5`, from 1 to 100 (a nation's can
+  be 0 in a new career, see below). The byte at `+6` is 0 for a club. With a nation it looks to be 1 for a country
+  abroad he has played club football in and 0 for his national team: so it is in all the lists of Arsenal's senior
+  players on 3 August 2026 that have a nation, 23 of 25 (Gabriel: England 100 with a 1, Brazil 95 with a 0).
 - An entry names a club by the `i32` at club `+0x8`. On the Steam save (25 July 2026): Arsenal 331, Manchester United
   408, Barcelona 1152, Juventus 738, Benevento 1522.
 - Kobbie Mainoo's list there reads `98010000015b0000 8b00000002470000`: 91 with Manchester United, and 71 with
@@ -651,13 +654,36 @@ The page shows the cohesion as the game last worked it out, and works it out aga
 one at 2 two days after joining (#140), and Piero Hincapié, whose move the game made on 1 July 2026, had 27 here.
 Those without one had all joined in the save's first weeks (1 to 20 July 2026), and two at least by an editor's move:
 Nick Woltemade and Kamil Grabara are at Juventus with the joined dates of their real moves to Newcastle (30 August
-2025) and Wolfsburg (1 July 2024). The app's own move skips the game's transfer code too. Whether the game gives
-such a player an entry later is not known yet. Players here on loan, such as Pape Matar Sarr at Juventus, have only
-their own club's.
+2025) and Wolfsburg (1 July 2024). The app's own move skips the game's transfer code too. Players here on loan, such
+as Pape Matar Sarr at Juventus, have only their own club's.
 
-The `cohesion` check (`fmlibre-probe health`) asks that nearly all the lists it samples hold only kinds 1 and 2 with
-values of 1 to 100, and that at least half the players have an entry for their club. On this save 1,663 of 1,663
-lists held, and 1,259 had one.
+The game gives most players without an entry one later, from 1 up. On a Game Pass save of 14 October 2033 (70,628
+players), 259 of the 315 who had joined their club 29 to 60 days before had one, and 7,899 of the 8,477 who had 61 to
+180 days before. Whether a player an editor moved gets one the same way has not been looked at.
+
+The `cohesion` check (`fmlibre-probe health`) asks that at least 99% of the lists it samples hold only clubs with
+values of 1 to 100 and nations with values of 0 to 100, and that at least half the players have an entry for their
+club. On this save 1,663 of 1,663 lists held, and 1,259 had one.
+
+**A new career has national teams at 0 (#427).** The check took 1 to 100 for a nation too until then. A new career
+starts with some players' entries for their national team at 0 (Hugo Lloris's for France, Keisuke Honda's for
+Japan), so it failed or passed there by how many of them its sample of 2,000 players held:
+
+| Game Pass 0.9.2701.0, first day | Players | Entries at 0 | Lists that held, before | Now |
+|---|---|---|---|---|
+| 13 July 2026, a Turkish club | 48,415 | 585 | 1,758 of 1,782 (98.7%): failed | 1,782 of 1,782 |
+| 13 July 2026, no club, men's leagues of five countries | 35,149 | 415 | 1,702 of 1,717 (99.1%): passed | 1,717 of 1,717 |
+| 3 August 2026, an English women's club | 46,858 | 869 | 1,698 of 1,726 (98.4%): failed | 1,726 of 1,726 |
+
+- Every one was for a nation, with 0 at `+6`. No club's entry was at 0, of 62,287 in the third career. The 869 were
+  mostly older players' (a median age of 32), but 80 were under 24.
+- They do not last. In the second career all 415 were there on 15 July and none was at 0 on 20 July. The first
+  career had none on 14 August.
+- The three diagnostics in the issues that show the check failing are from such days too: 23 June (#274), 5 July
+  (#428) and 13 July 2026 (#427).
+
+`fmlibre-probe cohesion` without a club counts all of this, and lists the players whose entries the check used to
+refuse.
 
 **Tactical familiarity was not found then.** What FM27 Editor edits as a player's tactical familiarity, player `+0x190` on
 Windows (`+0x188` here), is his versatility: Saliba's 35 and Saka's 90 there are `attribute.versatility`. FM27's

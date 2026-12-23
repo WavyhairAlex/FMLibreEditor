@@ -3,11 +3,11 @@
 //!
 //! The record a player's `relations` pointer leads to holds, after his list of ties (see `relations.rs`), a second
 //! list (see [`CohesionLayout`]): 8-byte entries, each the index of a club or a nation, what it is for, and a value
-//! of 1..100. The entry for a club is his cohesion with it. On the macOS Steam save it was 99 for Saka at Arsenal and
-//! 2 for Kepa, and 13 to 17 for clubs players had left; the game works a team's cohesion out from it (see the Steam
-//! macOS notes). The game gives a player an entry for his club when it signs him; some who had come in by an
-//! editor's move had none. FMRTE 27's Improve Team Cohesion, as FM27 Editor observed it, sets the club's entries to
-//! 100 and adds none; so does the editor.
+//! of 1..100; a new career starts with some players' national teams at 0 (#427). The entry for a club is his cohesion
+//! with it. On the macOS Steam save it was 99 for Saka at Arsenal and 2 for Kepa, and 13 to 17 for clubs players had
+//! left; the game works a team's cohesion out from it (see the Steam macOS notes). The game gives a player an entry
+//! for his club when it signs him; some who had come in by an editor's move had none. FMRTE 27's Improve Team
+//! Cohesion, as FM27 Editor observed it, sets the club's entries to 100 and adds none; so does the editor.
 //!
 //! [`CohesionLayout`]: crate::profile::CohesionLayout
 
@@ -168,10 +168,18 @@ fn entries(c: &CohesionLayout, begin: u64, bytes: &[u8]) -> Vec<Entry> {
 }
 
 /// What the health check asks of a player's list of cohesion entries, from its bytes: whether every entry is for a
-/// club or a nation, with a value the game keeps (1–100), and whether one is for the club whose index is `club`.
+/// club or a nation, with a value the game keeps, and whether one is for the club whose index is `club`.
+///
+/// The game keeps 1–100 for a club. For its first days a new career also holds national teams at 0: 585 entries among
+/// 48,415 players in one, 869 among 46,858 in another. A club at 0 does not pass: the bytes after the value are 0 for
+/// every club, so a value read there by mistake would.
 pub(crate) fn list_holds(c: &CohesionLayout, bytes: &[u8], club: i32) -> (bool, bool) {
     let entries = entries(c, 0, bytes);
-    let holds = entries.iter().all(|e| matches!(e.kind, CLUB | NATION) && (1..=100).contains(&e.value));
+    let holds = entries.iter().all(|e| match e.kind {
+        CLUB => (1..=100).contains(&e.value),
+        NATION => (0..=100).contains(&e.value),
+        _ => false,
+    });
     (holds, entries.iter().any(|e| e.kind == CLUB && e.index == club))
 }
 
@@ -211,19 +219,35 @@ mod tests {
     }
 
     #[test]
-    fn a_list_holds_clubs_and_nations_from_1_to_100() {
+    fn a_list_holds_clubs_from_1_and_nations_from_0_to_100() {
         // Kobbie Mainoo's list on the macOS save: Manchester United (408) at 91, England (139) at 71.
         let mainoo = bytes("98010000015b00008b00000002470000");
         assert_eq!(list_holds(&LAYOUT, &mainoo, 408), (true, true));
         assert_eq!(list_holds(&LAYOUT, &mainoo, 331), (true, false), "no entry for Arsenal");
         assert_eq!(list_holds(&LAYOUT, &[], 408), (true, false), "an empty list");
+        // Hugo Lloris's on the first day of a career (13 July 2026): Los Angeles FC (21945) at 48, France (143) at 0.
+        let lloris = bytes("b9550000013000008f00000002000000");
+        assert_eq!(list_holds(&LAYOUT, &lloris, 21945), (true, true), "a nation at 0");
         for (entry, why) in [
             ("98010000035b0000", "a kind past 2"),
-            ("9801000001000000", "a value of 0"),
+            ("9801000001000000", "a club at 0"),
             ("9801000001650000", "a value past 100"),
             ("9801000001ff0000", "a negative value"),
+            ("8b00000002650000", "a nation past 100"),
+            ("8b00000002ff0000", "a nation below 0"),
         ] {
             assert!(!list_holds(&LAYOUT, &bytes(entry), 408).0, "{why}");
         }
+    }
+
+    #[test]
+    fn a_value_read_from_the_bytes_after_it_does_not_hold() {
+        // Mainoo's list, and Mike Havenaar's on the first day of a career, whose one entry is for Japan at 0.
+        let mainoo = bytes("98010000015b00008b00000002470000");
+        for value in [6, 7] {
+            let moved = CohesionLayout { value, ..LAYOUT };
+            assert!(!list_holds(&moved, &mainoo, 408).0, "the value at {value}");
+        }
+        assert!(list_holds(&LAYOUT, &bytes("3d00000002000000"), 408).0);
     }
 }
