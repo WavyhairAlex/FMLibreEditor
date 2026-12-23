@@ -1881,6 +1881,8 @@ export const ptPT: Strings = {
       "Não foi possível ler a data do jogo: as idades não são mostradas e os filtros de idade não encontram ninguém. Verifique se há atualizações.",
     /** The button that reads the game again, once connected. */
     reload: "Recarregar dados",
+    currentPerson: "Perfil atual",
+    noCurrentPerson: "Não foi possível identificar o perfil. Abra o perfil de um jogador ou funcionário no FM27 e tente novamente sem o fechar.",
     /** The button that looks for the game again, while not connected. */
     refresh: "Atualizar",
     detecting: "A procurar o Football Manager…",

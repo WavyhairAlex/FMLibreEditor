@@ -1695,6 +1695,8 @@ export const id: Strings = {
     noDateTitle:
       "Tanggal dalam game tidak terbaca: usia tidak ditampilkan dan filter usia tidak menemukan siapa pun. Periksa pembaruan.",
     reload: "Muat ulang data",
+    currentPerson: "Profil saat ini",
+    noCurrentPerson: "Profil tidak dikenali. Buka profil pemain atau staf di FM27 dan coba lagi tanpa menutupnya.",
     refresh: "Segarkan",
     detecting: "Mencari Football Manager…",
     connecting: "Membaca pemain, staf, dan klub…",

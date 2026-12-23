@@ -34,7 +34,8 @@ The game shows a change once you press **Continue** in FM.
   its players alone in the table. You choose the cards too: hide any, change their order, or add
   low match sharpness, low cohesion, low tactical familiarity, unrest, room to grow and the
   players out or in on loan. **Export** writes the players of the team shown, or of all the
-  club's teams, to CSV or JSON. With no club of your own, pick one to follow.
+  club's teams, to CSV or JSON. **Staff**, beside its team buttons, lists the club's entire staff;
+  click a name to open their profile. With no club of your own, pick one to follow.
 - A club's squad has a button for each of its teams, its B teams too (Real Madrid: First team,
   U19, Castilla, Real Madrid C), and the actions on a team work on each of them.
 - A name in a club's squad or staff opens that person's profile over it, Edit and all. Resting
@@ -47,6 +48,8 @@ The game shows a change once you press **Continue** in FM.
   Ctrl+Shift+T brings back the one closed last, and two can stand side by side.
 - Mark players, staff and clubs as favourites with the star in their profile. The palette
   lists the favourites and what you opened lately, and the lists can show only them.
+- **Current profile** in the top bar opens the player or member of staff whose profile is open in the
+  game: leave it open there and press the button.
 - **Ctrl+K** (**⌘K** on macOS) opens one search over players, staff, clubs and the app's
   commands. The tabs (Ctrl+1 to 7), the list's search (Ctrl+F), Edit (Ctrl+E), Apply (Ctrl+S)
   and Reload data (Ctrl+R) have shortcuts too, with ⌘ on macOS. **Keyboard shortcuts…** in the

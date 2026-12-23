@@ -11,6 +11,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } f
 import { call } from "./api";
 import { updateClubAccent } from "./appearance";
 import { ClubSearch } from "./ClubSearch";
+import { ClubStaffTab } from "./ClubStaffTab";
 import { clubsByUid, nextMatch } from "./editing";
 import { SquadExport } from "./ExportDialog";
 import { describeError, formatDate, formatMoney, formatNumber, formatWage } from "./format";
@@ -235,6 +236,10 @@ export function MyClub({ version, gameDate, onOpenClub, onEmpty }: MyClubProps) 
               version={version}
               label={text.squad}
               tools={(teams, team) => <SquadExport teams={teams} team={team} />}
+              extraView={{
+                label: clubProfileText.tabs.staff,
+                content: <MyClubStaff clubUid={subject.uid} version={version} />,
+              }}
               overview={(team, { open, listed, onList }) => (
                 <Attention
                   team={team}
@@ -251,6 +256,25 @@ export function MyClub({ version, gameDate, onOpenClub, onEmpty }: MyClubProps) 
       </section>
     </div>
   );
+}
+
+function MyClubStaff({ clubUid, version }: { clubUid: number; version: number }) {
+  const loaded = useProfileDetails<ClubDetails>("club_details", clubUid, version);
+  if (loaded === null) {
+    return (
+      <div role="region" aria-label={clubProfileText.tabs.staff} aria-busy="true">
+        <SkeletonBlocks count={1} />
+      </div>
+    );
+  }
+  if (loaded.error !== undefined) {
+    return (
+      <div className="banner" role="alert">
+        {text.failed(loaded.error)}
+      </div>
+    );
+  }
+  return <ClubStaffTab club={loaded.details} version={version} />;
 }
 
 interface ClubHeadProps {

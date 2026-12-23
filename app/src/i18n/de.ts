@@ -1820,6 +1820,8 @@ export const de: Strings = {
     noDateTitle:
       "Das Spieldatum konnte nicht gelesen werden: kein Alter, und Altersfilter finden niemanden. Suchen Sie nach Updates.",
     reload: "Daten neu laden",
+    currentPerson: "Aktuelles Profil",
+    noCurrentPerson: "Profil nicht erkannt. Lass in FM27 ein Spieler- oder Mitarbeiterprofil geöffnet und versuche es erneut.",
     refresh: "Aktualisieren",
     detecting: "Football Manager wird gesucht…",
     connecting: "Spieler, Mitarbeiter und Vereine werden gelesen…",

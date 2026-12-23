@@ -149,8 +149,8 @@ interface ClubStaffTabProps {
   club: Club;
   /** Changes when the game data is read again, so the staff are too. */
   version: number;
-  /** The tab it is the panel of. */
-  panel: PanelIds;
+  /** The tab it is the panel of; omitted when embedded in My club. */
+  panel?: PanelIds;
 }
 
 /** The staff of the club, with Release all staff, Move all staff and Mass edit above them. */
@@ -315,9 +315,10 @@ export function ClubStaffTab({ club, version, panel }: ClubStaffTabProps) {
   return (
     <div
       className="squad-tab club-staff-tab"
-      role="tabpanel"
-      id={panel.id}
-      aria-labelledby={panel.labelledBy}
+      role={panel ? "tabpanel" : "region"}
+      id={panel?.id}
+      aria-labelledby={panel?.labelledBy}
+      aria-label={panel ? undefined : text.tableLabel}
       aria-busy={loaded === null || undefined}
     >
       {loaded === null && (

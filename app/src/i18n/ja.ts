@@ -1714,6 +1714,8 @@ export const ja: Strings = {
     noDate: "ゲーム内の日付なし",
     noDateTitle: "ゲーム内の日付を読み取れず、年齢は表示されず年齢フィルターも機能しません。アップデートを確認してください。",
     reload: "データを再読み込み",
+    currentPerson: "表示中の人物",
+    noCurrentPerson: "人物を特定できませんでした。FM27 で選手またはスタッフのプロフィールを開いたまま、もう一度お試しください。",
     refresh: "更新",
     detecting: "Football Manager を探しています…",
     connecting: "選手・スタッフ・クラブを読み込み中…",

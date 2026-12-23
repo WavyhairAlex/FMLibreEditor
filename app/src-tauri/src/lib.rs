@@ -1,6 +1,7 @@
 mod boost;
 mod bridge;
 mod careers;
+mod current_person;
 mod development;
 mod self_update;
 
@@ -2500,6 +2501,7 @@ impl Connection {
             editable: self.session.process.can_write() && self.session.writes_allowed(),
             writable: self.session.process.can_write(),
             known_build: self.session.known_build(),
+            reads_current_person: self.session.layout.retirement.is_some() && current_person::history().is_some(),
             gender_known: self.session.layout.player.gender.is_some() && self.session.layout.staff.gender.is_some(),
             made_by_game_known: self.session.layout.player.made_by_game.is_some(),
             owns_clubs: !self.human_clubs.is_empty(),
@@ -4972,6 +4974,9 @@ struct ConnectionInfo {
     writable: bool,
     /// Whether the editor has a profile for this build of the game: one it was checked with.
     known_build: bool,
+    /// Whether the editor can tell whose profile is open in the game (see `current_person`): the game keeps a history
+    /// of its pages, and the layout places the id it names people by.
+    reads_current_person: bool,
     /// Whether the layout tells women from men, players and staff alike: the lists offer that filter only then.
     gender_known: bool,
     /// Whether the layout places the game's mark of the players it made: the player list offers the newgens' filter
@@ -9329,6 +9334,7 @@ pub fn run() {
             set_favourite,
             note_opened,
             players_by_uid,
+            current_person::current_person,
             staff_by_uid,
             clubs_by_uid,
             unfreeze_all,

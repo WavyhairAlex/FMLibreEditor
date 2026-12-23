@@ -1748,6 +1748,8 @@ export const es: Strings = {
     noDateTitle:
       "No se pudo leer la fecha del juego: sin edades, y los filtros de edad no encuentran a nadie. Busca actualizaciones.",
     reload: "Recargar datos",
+    currentPerson: "Perfil actual",
+    noCurrentPerson: "No se pudo identificar el perfil. Deja abierto el perfil de un jugador o empleado en FM27 e inténtalo de nuevo.",
     refresh: "Actualizar",
     detecting: "Buscando Football Manager…",
     connecting: "Leyendo jugadores, personal y clubes…",

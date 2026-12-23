@@ -40,6 +40,8 @@ import { useMastheadFit } from "./mastheadFit";
 import { MiniProfiles } from "./MiniProfile";
 import { ClubOpener, type OpenClub } from "./Picture";
 import { PlayerBrowser } from "./PlayerBrowser";
+import { PlayerDialog } from "./PlayerProfile";
+import { StaffDialog } from "./StaffProfile";
 import { restored, useSnapshot } from "./restore";
 import { SaveChangedNotice, useSaveChanged } from "./SaveChangedNotice";
 import { SkeletonWorkspace } from "./Skeleton";
@@ -107,6 +109,8 @@ const VIEW_LABELS = VIEWS.map(({ label }) => label);
 
 /** The list each kind of thing the command palette finds is in. */
 const VIEW_OF: Record<FoundKind, View> = { player: "players", staff: "staff", club: "clubs" };
+
+type CurrentPerson = Extract<Found, { kind: "player" | "staff" }>;
 
 /** What the command palette asks of one of the lists: someone's profile, or a search (see `ListRequest`). */
 type Request =
@@ -276,6 +280,8 @@ function App() {
   }, [connected, readings]);
   // The command palette: whether it is up, what had focus before it, and what it last asked of a list.
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [currentPerson, setCurrentPerson] = useState<CurrentPerson | null>(null);
+  const currentPersonButton = useRef<HTMLButtonElement>(null);
   const focusBefore = useRef<Element | null>(null);
   const [request, setRequest] = useState<Request | null>(null);
   // The keys the user gave the shortcuts: the hover texts and the palette are drawn again when they change.
@@ -653,6 +659,25 @@ function App() {
 
   const game = detection?.games[0];
   const idle = busy === null;
+  const openCurrentPerson = () => {
+    if (!idle || modalOpen() || saveChanged) {
+      return;
+    }
+    askToLeave(() => {
+      void run(appText.currentPerson + "…", async () => {
+        const person = await call<CurrentPerson | null>("current_person");
+        if (!person) {
+          setError(appText.noCurrentPerson);
+        } else if (!modalOpen()) {
+          setCurrentPerson(person);
+        }
+      });
+    });
+  };
+  const closeCurrentPerson = () => {
+    flushSync(() => setCurrentPerson(null));
+    currentPersonButton.current?.focus();
+  };
   const searchable =
     connection !== null &&
     (view === "players" || view === "staff" || view === "clubs" || view === "competitions" || view === "changes");
@@ -846,6 +871,25 @@ function App() {
         </nav>
         <div className="masthead-side">
           {busy && <span className="busy">{busy}</span>}
+          {connection?.readsCurrentPerson && (
+            <button
+              ref={currentPersonButton}
+              type="button"
+              className="current-person"
+              aria-haspopup="dialog"
+              aria-label={appText.currentPerson}
+              title={appText.currentPerson}
+              disabled={!idle || saveChanged}
+              onClick={openCurrentPerson}
+            >
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="M2 7V2h5m6 0h5v5M2 13v5h5m6 0h5v-5" />
+                <circle cx="10" cy="7" r="2.5" />
+                <path d="M5 15a5 4 0 0 1 10 0" />
+              </svg>
+              <span>{appText.currentPerson}</span>
+            </button>
+          )}
           <button
             type="button"
             className="palette-open"
@@ -866,8 +910,18 @@ function App() {
               </span>
             ))}
           {connection ? (
-            <button onClick={reload} disabled={!idle} title={withShortcut(appText.reload, SHORTCUTS.reload)}>
-              {appText.reload}
+            <button
+              className="reload-data"
+              aria-label={appText.reload}
+              onClick={reload}
+              disabled={!idle}
+              title={withShortcut(appText.reload, SHORTCUTS.reload)}
+            >
+              {/* On show only in the narrowest masthead, in place of the words (see mastheadFit.ts). */}
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M16.1 12.2a6.5 6.5 0 1 1-1.5-6.8l1.9 2.1m0-4v4h-4" />
+              </svg>
+              <span>{appText.reload}</span>
             </button>
           ) : (
             <button onClick={detect} disabled={!idle} title={withShortcut(appText.refresh, SHORTCUTS.reload)}>
@@ -914,6 +968,12 @@ function App() {
           <EditorContext.Provider value={editor}>
             <ComparisonContext.Provider value={comparison}>
               <ClubOpener.Provider value={clubOpener}>
+                {currentPerson?.kind === "player" && (
+                  <PlayerDialog player={currentPerson.row} version={dataVersion} onClose={closeCurrentPerson} />
+                )}
+                {currentPerson?.kind === "staff" && (
+                  <StaffDialog member={currentPerson.row} version={dataVersion} onClose={closeCurrentPerson} />
+                )}
                 <div className="views">
                   {view === "home" && (
                     <MyClub
