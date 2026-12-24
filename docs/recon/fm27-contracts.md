@@ -115,8 +115,9 @@ at the manager's club) has, in this order:
 - for a goalkeeper 1, 2, 15, 16, 17, 18, 20, 10, 11, 13, 21, 14 and 22.
 
 It leaves out 10, 11 and 13 for players of 22 and older (seen at 18 and 19, not at 22, 23 and 30), and it showed 14 at
-Atlético Madrid B and Mainz 05 II (#422), not at a club whose B team is one of its own teams. The app's menu offers each
-the whole list, and the app writes him no other.
+Atlético Madrid B and Mainz 05 II (#422), not at a club whose B team is one of its own teams. Given there by the app,
+14 reads "Regular" in the game, without a team's name. The app's menu offers each the whole list, and the app writes
+him no other.
 
 The contracts agree. Of 66,871 on a Game Pass save of October 2033, none of the 59,946 outfield players' held 15, 16,
 17, 18, 20 or 21, and none of the 6,925 goalkeepers' (15 or more in goal) 4, 5, 7 or 9; 13 goalkeepers held 3, 12 of
@@ -125,10 +126,21 @@ them in B and C teams of Spanish women's clubs. 42 % of them all held one past 5
 14 shows what the club's second team is called: "B Team Regular", "2nd Team Regular". The game's names in its other
 languages are in its `languages.fmf`, from the key `0x100a8013` (1) to `0x100a8024` (20), with 22 at `0x100a801f`.
 
-A change in that menu writes `+0x54` and, at `+0xB4`, the date and time of the change; `+0x55` and `+0x56` (the status
-the contract was signed with) stay as they are. `+0xB4` is the day the status was last set: on the 30,129 contracts
-whose status is no longer the one signed, it is after the contract's start on 99.8 %, and on the 35,303 others it is on
-that day or before it on 97 %. The app writes `+0x54` alone.
+A change in that menu writes four places:
+
+- `+0x54`, the new status;
+- `+0x55`, the one before it, 0 until the first change on a contract. The game's own managers do the same: so it was in
+  26 of the 27 they changed in a week on contracts that went on, and the 27th looks to have changed twice;
+- `+0xB4`, the date and time of the change. On the 30,129 contracts whose status is no longer the one signed, it is
+  after the contract's start on 99.8 %, and on the 35,303 others it is on that day or before it on 97 %;
+- `+0x5C`, his happiness with his playing time, worked out anew: 33 to 20 for a squad player made important, -15 to
+  20 for a goalkeeper given 15 for 16, and no change for one given 18 for 17.
+
+`+0x56` stays the status the contract was signed with.
+
+The app writes `+0x54` alone, and the game keeps it. Ten players of the manager's club still had theirs after a week,
+and the game showed it in the six profiles looked at. At other clubs the manager can set another: two of 36 had one by
+then. On the day of the edit the game went on showing the old status in a profile that had been open before.
 
 ## Kind of contract (`+0xC3`)
 
@@ -190,7 +202,7 @@ Read with the probe (`histogram 0xC3 --contract`, `histogram 0x54 --contract`, `
 
 - **Kinds of contract:** 21,759 full-time (Mbappé, Haaland), 8,110 youth (16 years old on average), 1,812 part-time
   (Lucas Beltrán, as on Windows), 1,176 amateur, 758 non-contract and one 11 (Mark McKenzie, as on Windows).
-- **Squad statuses:** exactly the codes above, none of 6, 8, 12, 18 or 19. 15, 16, 17, 20 and 21 are goalkeepers'
+- **Squad statuses:** the codes above but for 18, and none of 6, 8, 12 or 19. 15, 16, 17, 20 and 21 are goalkeepers'
   (Joan García 15; Robert Sánchez 16; Mamardashvili and Lunin 17; ter Stegen and Onana 20; Rulli 21); Balde is 7;
   Zambo Anguissa, Çalhanoğlu and Akanji are 22.
 - **Clauses:** the kinds above, and two more. 19 is on 111 contracts (an amount like a weekly wage, from 116 to

@@ -65,7 +65,7 @@ the save laid them out when it was loaded; no pool's chunks held them.
    (`Process::write_static`, which writes only a module's writable data, and only at the statics of a pool the editor
    found);
 2. the slot: a copy of the contract of the player of the club's senior team, under a plain contract with it, whose
-   current ability is nearest the free agent's, among those whose squad status fits him: a goalkeeper's (15, 16, 17,
+   current ability is nearest the free agent's, among those whose squad status fits him: a goalkeeper's (15 to 18,
    20, 21) for a goalkeeper and an outfield player's otherwise (1 to 5, 7, 9), and for one of 21 or more no youngster's
    status (10, 11, 13) and no youth contract. With none fitting, the nearest of all, as Squad Player (Backup for a
    goalkeeper). The copy is his: owner, both teams the senior team, job 1, signed and joined on the game's date (the
