@@ -742,6 +742,17 @@ save:
 - **How many entries.** Dated today, 9 entries for each area fill it, but fall below 100 after a week, when each adds
   9; 10 for each area read 70 after 19 days. 18 for each area, as players long at the club have, keep it full for six
   weeks.
+- **How long a history gets.** The game drops an entry by its age alone, once it is 252 days old, and has no limit on
+  their number (Game Pass 0.9.2701.0: `game_plugin.dll+0x17302a0`, and the end of a day's training at `+0x163bd10`).
+  It writes a session once for each tactic the team trains: on a save of October 2033, 7 entries a week for a player of
+  a team that trains one, 29 for one of a team that trains three, 44 at most. Left alone, a history stays under 1,600
+  entries. Max tactics dated all of them today, as many as there were: pressed every few months, it kept each for good,
+  and after a few years (two, with three tactics) a history passed the 4,000 entries the editor read. The `tactics`
+  check then fails for the whole club, the likely cause of #434. Since then it writes 50 for each area at most, which
+  keep it full until the game drops them, and the editor reads up to 20,000; the check's note says how long the longest
+  history is, or what is wrong with the first that does not hold. A history cut short in its buffer goes on there:
+  17 cut from 145 to 171 entries to 144 had 150 to 152 two weeks on, 2 or 3 more for a day's training and none for a
+  week with two matches; that of a player injured since stayed at 144.
 
 **Growing the lists.** Both kinds come from the game's first allocator (`game_plugin+0x575d630` on 27.0.1, see
 [The game's allocator](#the-games-allocator)): history buffers sit their class apart (1024 bytes for 80 entries, 3584
