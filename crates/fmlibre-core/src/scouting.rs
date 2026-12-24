@@ -1388,7 +1388,7 @@ pub(crate) fn role_rating(attributes: &[u8], weights: &[(usize, f32)]) -> Option
         sum += weight * f32::from(value);
         total += weight;
     }
-    (total > 0.0).then(|| sum / total)
+    (total > 0.0).then_some(sum / total)
 }
 
 /// How much of his attributes a player brings to a position rated `rating` (1–20): all of them from 15, where the
