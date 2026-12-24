@@ -1,6 +1,6 @@
 // How an input takes the focus where a new value is to be typed over the one it holds: with all of it selected.
 
-import type { MouseEvent } from "react";
+import type { MouseEvent, MouseEventHandler } from "react";
 
 /** Gives `control` the focus, with what it holds selected where it is a number or text. */
 export function focusControl(control: HTMLElement | null | undefined): void {
@@ -39,4 +39,25 @@ export function dropSecondClick(): void {
   };
   window.addEventListener("mousedown", drop, true);
   window.addEventListener("click", drop, true);
+}
+
+/**
+ * What the element around a value has where a click on the value puts an input in its place, which `start` does. The end
+ * of a drag that selected the value, to copy it, is a click too, and starts nothing. What was selected before goes at
+ * the press, as the browser would keep it until after the click.
+ */
+export function startOnClick(start: () => void): { onMouseDown: MouseEventHandler; onClick: MouseEventHandler } {
+  return {
+    onMouseDown: (event) => {
+      if (event.button === 0) {
+        window.getSelection()?.removeAllRanges();
+      }
+    },
+    onClick: () => {
+      if (window.getSelection()?.isCollapsed ?? true) {
+        dropSecondClick();
+        start();
+      }
+    },
+  };
 }

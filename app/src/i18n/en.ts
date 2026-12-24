@@ -3460,10 +3460,13 @@ export const en = {
     captainShort: "C",
     viceCaptainShort: "VC",
     /** The menu button at the end of a row: its name for assistive technology (`name` is the player's), hover text. */
-    menuLabel: (name: string) => `Captaincy of ${name}`,
-    menuTitle: "Captaincy",
+    menuLabel: (name: string) => `Actions for ${name}`,
+    menuTitle: "Actions",
     makeCaptain: "Make captain",
     makeViceCaptain: "Make vice-captain",
+    /** Takes every reason to be unhappy off his list, as Remove all in his profile does; and what is said after it. */
+    removeUnhappiness: "Remove unhappiness",
+    unhappinessRemoved: (name: string) => `${name}: unhappiness removed`,
     /** Who holds a role now: said after a change, and in the Changes view under a captaincy that moved the other. */
     nowCaptain: (name: string) => `${name} is now captain`,
     nowViceCaptain: (name: string) => `${name} is now vice-captain`,
@@ -3488,8 +3491,8 @@ export const en = {
       morale: "Morale",
       cohesion: "Cohesion",
       tactics: "Tactics",
-      /** The last column has no heading but this one, for assistive technology: it holds the captaincy menus. */
-      actions: "Captaincy",
+      /** The last column has no heading but this one, for assistive technology: it holds the menus of the rows. */
+      actions: "Actions",
     } satisfies Record<SquadSort | "actions", string>,
     /** Hover text of a column header that sorts the table; `by` is a name from `sortNames`. */
     sortBy: (by: string) => `Sort by ${by}`,

@@ -2978,10 +2978,12 @@ export const es: Strings = {
     // Capitanes
     captainShort: "C",
     viceCaptainShort: "VC",
-    menuLabel: (name) => `Capitanía de ${name}`,
-    menuTitle: "Capitanía",
+    menuLabel: (name) => `Acciones para ${name}`,
+    menuTitle: "Acciones",
     makeCaptain: "Nombrar capitán",
     makeViceCaptain: "Nombrar vicecapitán",
+    removeUnhappiness: "Quitar el descontento",
+    unhappinessRemoved: (name) => `${name}: descontento quitado`,
     nowCaptain: (name) => `${name} es ahora el capitán`,
     nowViceCaptain: (name) => `${name} es ahora el vicecapitán`,
     noCaptain: "Ahora nadie es capitán",
@@ -3002,7 +3004,7 @@ export const es: Strings = {
       morale: "Moral",
       cohesion: "Cohesión",
       tactics: "Táctica",
-      actions: "Capitanía",
+      actions: "Acciones",
     },
     sortBy: (by) => `Ordenar por ${by}`,
     sortNames: {

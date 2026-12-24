@@ -2830,10 +2830,12 @@ export const id: Strings = {
 
     captainShort: "K",
     viceCaptainShort: "WK",
-    menuLabel: (name: string) => `Kapten: ${name}`,
-    menuTitle: "Kapten",
+    menuLabel: (name: string) => `Tindakan untuk ${name}`,
+    menuTitle: "Tindakan",
     makeCaptain: "Jadikan kapten",
     makeViceCaptain: "Jadikan wakil kapten",
+    removeUnhappiness: "Hapus ketidakpuasan",
+    unhappinessRemoved: (name: string) => `${name}: ketidakpuasan dihapus`,
     nowCaptain: (name: string) => `${name} sekarang kapten`,
     nowViceCaptain: (name: string) => `${name} sekarang wakil kapten`,
     noCaptain: "Sekarang tidak ada kapten",
@@ -2853,7 +2855,7 @@ export const id: Strings = {
       morale: "Moral",
       cohesion: "Kekompakan",
       tactics: "Taktik",
-      actions: "Kapten",
+      actions: "Tindakan",
     },
     sortBy: (by: string) => `Urutkan berdasarkan ${by}`,
     sortNames: {

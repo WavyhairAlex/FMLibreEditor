@@ -2835,10 +2835,12 @@ export const ja: Strings = {
     // Captains
     captainShort: "C",
     viceCaptainShort: "VC",
-    menuLabel: (name: string) => `${name}のキャプテン設定`,
-    menuTitle: "キャプテン",
+    menuLabel: (name: string) => `${name}の操作`,
+    menuTitle: "操作",
     makeCaptain: "キャプテンにする",
     makeViceCaptain: "副キャプテンにする",
+    removeUnhappiness: "不満を解消",
+    unhappinessRemoved: (name: string) => `${name}の不満を解消しました`,
     nowCaptain: (name: string) => `${name}がキャプテンになりました`,
     nowViceCaptain: (name: string) => `${name}が副キャプテンになりました`,
     noCaptain: "現在キャプテンはいません",
@@ -2859,7 +2861,7 @@ export const ja: Strings = {
       morale: "士気",
       cohesion: "連携",
       tactics: "戦術",
-      actions: "キャプテン",
+      actions: "操作",
     },
     sortBy: (by: string) => `${by}で並べ替え`,
     sortNames: {

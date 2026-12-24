@@ -613,7 +613,7 @@ dd,
 }
 
 /* The settings: a button with a gear and a chevron, outlined like the masthead's other buttons. The menu of the
-   languages and currencies hangs from it over the window, as the captain menu does from a squad row (see Club
+   languages and currencies hangs from it over the window, as the menu of a squad row does (see Club
    squad). */
 .settings-toggle {
   display: inline-flex;
@@ -2123,16 +2123,20 @@ input::placeholder {
 
 /* A value kept in its cell and not applied yet (see `useCellEditing`): marked with the highlighter, inside an ink frame,
    as a changed input is in a profile, whatever the row's stripe or mark. */
-.list-grid tbody tr:is(*, .even, .selected, .picked) td.cell-pending {
+:is(.list-grid, .squad-grid) tbody tr:is(*, .even, .selected, .picked) td.cell-pending {
   background: var(--pending-soft);
   color: var(--on-pending);
   box-shadow: inset 0 0 0 1px var(--text);
   font-weight: 600;
 }
 
-/* The cell whose input is open: the input fills it, on one line. */
+/* The cell whose input is open: the input fills it, on one line, in place of what it showed. */
 .list-grid td.cell-edit {
   padding-inline: 2px;
+}
+
+.list-grid .cell-was {
+  display: none;
 }
 
 .list-grid td.cell-edit :is(.edit-money, .edit-percent) {
@@ -2148,7 +2152,7 @@ input::placeholder {
 }
 
 /* The bar of the values waiting in a list's cells, between the filters and the table; no room while it is empty. */
-.cell-bar:has(.edit-footer, .edit-report:not(:empty)) {
+.cell-bar:where(:has(.edit-footer, .edit-report:not(:empty))) {
   margin-bottom: 12px;
 }
 
@@ -3354,7 +3358,7 @@ input::placeholder {
 
 /* An icon of filled shapes: three dots. */
 .icon-button svg.filled,
-.profile-more svg {
+:is(.profile-more, .squad-menu-toggle) svg {
   fill: currentColor;
   stroke: none;
 }
@@ -7105,6 +7109,59 @@ button.destroy[aria-disabled="true"]:hover {
   text-align: right;
 }
 
+/* A value that a click turns into its input (see `useCellEditing`): under the pointer its cell has the frame of one, as
+   a value of a profile has. */
+.squad-grid td.cell-click {
+  cursor: text;
+}
+
+.squad-grid td.cell-click:hover:not(.cell-pending, .cell-edit) {
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+/* The input takes the place of that frame, over what the cell showed: that keeps its room, as the columns are as wide
+   as what is in them. */
+.squad-grid td.cell-edit {
+  position: relative;
+}
+
+.squad-grid .cell-was {
+  visibility: hidden;
+}
+
+.squad-grid td.cell-edit :is(.edit-number, .edit-percent) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.squad-grid td.cell-edit .edit-percent {
+  padding-right: 7px;
+}
+
+.squad-grid td.cell-edit .edit-input {
+  flex: 1;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+/* The bar of the values waiting, at the foot of the squad: it stays in view as the page scrolls, and fills the page's
+   padding (--edge), as the edit bar of a profile does. Empty, it takes no room, not even the gap before it. */
+.squad-tab > .cell-bar {
+  --edge: 16px;
+  position: sticky;
+  bottom: calc(-1 * var(--edge));
+  z-index: 2;
+  flex: none;
+  margin: 0 calc(-1 * var(--edge)) calc(-1 * var(--edge));
+}
+
+.squad-tab > .cell-bar:not(:has(.edit-footer, .edit-report:not(:empty))) {
+  position: absolute;
+}
+
 /* A player who does not play for the team, e.g. one out on loan, is dimmed: his tag says why. */
 .squad-grid tr.away td {
   color: var(--muted);
@@ -7160,15 +7217,10 @@ button.destroy[aria-disabled="true"]:hover {
   color: var(--on-accent);
 }
 
-/* The menu button at the end of a row is the dots of the icon buttons, bolder; the menu hangs from it over the window
-   (see CaptainMenu). */
+/* The menu button at the end of a row, three dots; the menu hangs from it over the window (see SquadRowMenu). */
 .squad-menu-toggle {
   width: 26px;
   height: 24px;
-}
-
-.squad-menu-toggle svg {
-  stroke-width: 3.2;
 }
 
 .squad-menu-toggle[aria-disabled="true"] {
@@ -7176,7 +7228,7 @@ button.destroy[aria-disabled="true"]:hover {
   cursor: default;
 }
 
-/* A menu over the window: the captain menu of a squad row, and the settings menu under the masthead's gear. */
+/* A menu over the window: that of a squad row, and the settings menu under the masthead's gear. */
 .squad-menu,
 .settings-menu {
   position: fixed;
@@ -11161,6 +11213,35 @@ kbd {
   overflow: visible;
 }
 
+/* The bar of its values waiting lies over the rows at the foot of the page: whatever takes the focus is scrolled clear
+   of it, and the box that says what was just written stands on it. */
+.home > .squad-tab > .cell-bar {
+  --edge: 18px;
+}
+
+.home > .squad-tab > .cell-bar :is(.edit-footer, .edit-review, .edit-report) {
+  padding-left: 18px;
+}
+
+.home:has(> .squad-tab > .cell-bar .edit-footer) {
+  scroll-padding-bottom: 60px;
+}
+
+.main:has(.squad-tab > .cell-bar .edit-footer) > .written-notice {
+  bottom: 66px;
+}
+
+/* What the bar says or lists over its buttons goes the whole width of the page, or of a profile in the whole window:
+   the box then stands at its end, clear of the lines. */
+:is(.home, .profile.full) .squad-tab > .cell-bar .edit-report:not(:empty) {
+  padding-right: 380px;
+}
+
+.main:has(:is(.home, .profile.full) .squad-tab > .cell-bar :is(.edit-dismiss, .edit-review)) > .written-notice {
+  right: 60px;
+  left: auto;
+}
+
 /* The cards: who in the shown team needs a look, and after them the button that picks which cards there are. */
 .home-overview {
   display: flex;
@@ -12316,7 +12397,7 @@ kbd {
   width: 100%;
 }
 
-.list-grid td.cell-edit .edit-number::before {
+:is(.list-grid, .squad-grid) td.cell-edit .edit-number::before {
   content: none;
 }
 

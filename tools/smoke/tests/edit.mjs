@@ -5,7 +5,8 @@
 // reputation and one of its youth teams', the youth rating and settings of its men's and women's teams, and Heal all,
 // Inspire all and Refresh all on its senior team's players, where the build has national teams; one amount of a league's
 // prize money, where the build shows it; one attribute in his cell of the Players list, applied from the bar over the
-// table and undone; then one attribute through his profile's Edit mode, undone from the Changes tab.
+// table and undone; two values in their cells of a club's squad and one player's unhappiness from the menu of his row,
+// each undone; then one attribute through his profile's Edit mode, undone from the Changes tab.
 import { SHOWN, sleep, VIS } from "../lib/app.mjs";
 import { clubPlayers, topClubs } from "../lib/witness.mjs";
 import { PROFILE as NATIONAL_PROFILE, ROWS as NATIONAL_ROWS, showTeams } from "./nationals.mjs";
@@ -56,6 +57,7 @@ export async function run({ app, report, probe }) {
   await nationalActions({ app, report, probe });
   await leaguePrizeMoney({ app, report, probe });
   await cellEdit({ app, report, probe, player });
+  await squadTable({ app, report, probe });
 
   // The same through his profile.
   const profile = await openToEdit(app, player);
@@ -201,6 +203,104 @@ async function cellEdit({ app, report, probe, player }) {
     await app.js(`(localStorage.setItem(${JSON.stringify(PLAYER_LAYOUT)}, ${JSON.stringify(kept)}), true)`);
   }
   await app.press("Escape");
+}
+
+/**
+ * The Squad tab of a club no human manages, the first of the best known ones with an unhappy player in its first team.
+ * The morale of one of his team-mates and the energy of another, each typed in its cell, wait in the bar at the foot of
+ * the profile, which asks before another of its tabs takes them away; Apply writes both, each a change of its own, and
+ * their undos put the old values back. Remove unhappiness, in the menu of the unhappy player's row, empties his list of
+ * reasons, as the line under the team's buttons says; the Undo on that line puts them back.
+ */
+async function squadTable({ app, report, probe }) {
+  const UNHAPPINESS = "contract.unhappiness";
+  let found = null;
+  for (const club of await topClubs(app, 30)) {
+    const [team] = await app.must("club_squads", { uid: club.uid });
+    const here = team?.players.filter((player) => player.playsHere) ?? [];
+    for (const player of here) {
+      const { contract } = await app.must("player_details", { uid: player.uid });
+      if (contract?.concerns.some((concern) => concern.ended === null)) {
+        found = { club, unhappy: player, mates: here.filter((other) => other !== player) };
+        break;
+      }
+    }
+    if (found !== null && found.mates.length >= 2) break;
+    found = null;
+  }
+  if (found === null) {
+    report.skip("editing in a squad's cells", "no first team of the 30 best known clubs has an unhappy player");
+    return;
+  }
+  const { club, unhappy, mates } = found;
+  report.note(`squad: ${club.name}, the unhappy one ${unhappy.name} (${unhappy.uid})`);
+  await app.openClub(club.name, club.uid);
+  await app.profileTab("Squad");
+  const profile = `${VIS}(".profile:not(.popup)")`;
+  const table = `${profile}?.querySelector(".squad-grid")`;
+  const rowOf = (uid) => `${table}?.querySelector('button[data-mini="player:${uid}"]')?.closest("tr")`;
+  await app.waitFor(rowOf(unhappy.uid), "his row", 30000);
+
+  const edits = [
+    { player: mates[0], head: "Morale", field: "morale", typed: mates[0].morale < 20 ? mates[0].morale + 1 : 19 },
+    { player: mates[1], head: "Energy", field: "condition", typed: mates[1].condition < 5000 ? 80 : 40 },
+  ].map((edit) => ({ ...edit, stored: edit.field === "condition" ? edit.typed * 100 : edit.typed }));
+  const read = () => edits.map(({ player, field }) => probe.get("player", player.uid, [field])[field]);
+  const was = read();
+  const input = `${table}?.querySelector("td.cell-edit .edit-input")`;
+  for (const { player, head, field, typed } of edits) {
+    const cell = `${rowOf(player.uid)}.cells[[...${table}.tHead.rows[0].cells].findIndex((th) => th.textContent.trim() === "${head}")]`;
+    await app.click(cell, `${player.name}'s ${head}`);
+    await app.waitFor(`${input}?.dataset.field === "${field}"`, `the input of ${head}`);
+    await app.setInput(input, typed);
+    await app.press("Enter");
+    await app.waitFor(`!${input} && ${cell}.classList.contains("cell-pending")`, `${head} waiting`);
+  }
+  const foot = `${profile}?.querySelector(".cell-bar .edit-footer")`;
+  const count = await app.js(`${foot}?.querySelector(".edit-count.pending")?.textContent ?? ""`);
+  report.check("two values typed in a squad's cells wait at the foot of the profile, and nothing is written",
+    count === "2 changes" && read().every((value, at) => value === was[at]), `${count}; the probe reads ${read().join(", ")}`);
+  await app.shot("edit-squad-waiting");
+
+  await app.click(`${profile}.querySelector('.profile-tabs [role="tab"]')`, "another tab of the profile");
+  const asked = await app.waitFor(`${foot}?.textContent.includes("Discard 2 changes?") && !!${table}`, "the question", 5000)
+    .then(() => true, () => false);
+  await app.press("Escape");
+  report.check("another tab of the profile asks before they are lost, and Escape keeps them",
+    asked && (await app.js(`${foot}?.querySelector(".edit-count.pending")?.textContent`)) === "2 changes");
+
+  await app.click(`${foot}.querySelector("button.primary")`, "Apply");
+  await app.waitFor(`!${foot}`, "the bar to go", 30000);
+  const written = read();
+  const log = await app.must("change_log");
+  const changes = edits.map(({ player, field }) =>
+    log.find((change) => change.undoneAt == null && change.uid === player.uid && change.field === field));
+  report.check("Apply writes both, each a change of its own in the log",
+    written.every((value, at) => value === edits[at].stored) && changes.every((change) => change != null),
+    `${was.join(", ")} → ${written.join(", ")}`);
+  for (const change of changes) {
+    if (change) await app.must("undo_change", { id: change.id });
+  }
+  const back = read();
+  report.check("their undos put the old values back", back.every((value, at) => value === was[at]), `back to ${back.join(", ")}`);
+
+  const reasons = probe.get("player", unhappy.uid, [UNHAPPINESS])[UNHAPPINESS];
+  const item = `document.querySelector('.squad-actions-menu [data-action="removeUnhappiness"]')`;
+  const menu = `${rowOf(unhappy.uid)}.querySelector(".squad-menu-toggle")`;
+  // The end of the row is out of sight where the profile is narrower than the table.
+  await app.js(`(${menu}.scrollIntoView({ block: "center", inline: "end" }), true)`);
+  await app.click(menu, `the menu of ${unhappy.name}`);
+  await app.waitFor(`${item} && !${item}.hasAttribute("aria-disabled")`, "Remove unhappiness");
+  await app.click(item, "Remove unhappiness");
+  const line = `${profile}?.querySelector(".squad-result")`;
+  await app.waitFor(`${line}?.textContent.includes("unhappiness removed")`, "the line under the buttons", 30000);
+  const none = probe.get("player", unhappy.uid, [UNHAPPINESS])[UNHAPPINESS];
+  report.check("Remove unhappiness in the menu of his row empties his list of reasons", reasons > 0 && none === 0,
+    `${reasons} → ${none}; ${await app.js(`${line}.textContent`)}`);
+  await app.click(`[...${line}.querySelectorAll("button")].find((b) => b.textContent.trim() === "Undo")`, "Undo");
+  await app.waitFor(`!${line}?.textContent.includes("unhappiness removed")`, "the undo", 30000);
+  const again = probe.get("player", unhappy.uid, [UNHAPPINESS])[UNHAPPINESS];
+  report.check("the Undo on that line puts them back", again === reasons, `back to ${again}`);
 }
 
 /** The city of birth of one of `club`'s players: set to another city of his nation, refused a nation, and undone. */

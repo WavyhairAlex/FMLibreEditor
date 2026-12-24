@@ -116,7 +116,8 @@ shows them.
 - Click a value in a profile, a club's or a national team's too, and type the new one: the
   profile opens for editing, as with **Edit**, with that value selected.
 - Edit a value in its cell of the players' or the staff's list: double-click it (or F2), and
-  the values you keep wait in a bar over the table until you apply or discard them.
+  the values you keep wait in a bar over the table until you apply or discard them. In a squad,
+  one click does it on a player's abilities, energy, sharpness, jadedness and morale.
 - While you edit a player, the current ability his attributes and positions fit, as FM's own
   editors recommend one: one click puts it in, so raised attributes are not pulled back down by
   the game.
@@ -134,7 +135,8 @@ shows them.
 ## Fix things in one click
 
 - Heal injuries, lift bans, remove unhappiness, prevent retirement, raise morale and fitness,
-  max out attributes, set captains, for one player or a whole team.
+  max out attributes, set captains, for one player or a whole team. The menu at the end of a
+  player's row in a squad makes him captain or removes his unhappiness.
 - Prevent the retirement the game plans for a member of staff, a manager included, from his
   profile. Staff have no trait to play on, so the game may plan one again later.
 - **Team at its best** heals, inspires and refreshes a whole team and takes its cohesion and

@@ -3219,10 +3219,12 @@ export const ptPT: Strings = {
     // Captains
     captainShort: "C",
     viceCaptainShort: "SC",
-    menuLabel: (name: string) => `Capitania de ${name}`,
-    menuTitle: "Capitania",
+    menuLabel: (name: string) => `Ações para ${name}`,
+    menuTitle: "Ações",
     makeCaptain: "Tornar capitão",
     makeViceCaptain: "Tornar subcapitão",
+    removeUnhappiness: "Remover insatisfação",
+    unhappinessRemoved: (name: string) => `${name}: insatisfação removida`,
     nowCaptain: (name: string) => `${name} agora é o capitão`,
     nowViceCaptain: (name: string) => `${name} agora é o subcapitão`,
     noCaptain: "Ninguém é capitão agora",
@@ -3243,7 +3245,7 @@ export const ptPT: Strings = {
       morale: "Moral",
       cohesion: "Coesão",
       tactics: "Táticas",
-      actions: "Capitania",
+      actions: "Ações",
     } satisfies Record<SquadSort | "actions", string>,
     sortBy: (by: string) => `Ordenar por ${by}`,
     sortNames: {

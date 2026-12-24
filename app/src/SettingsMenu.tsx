@@ -4,7 +4,7 @@
 // to its six choices the same way, each with a swatch of its page and its accent. While connected, the first row opens
 // the Career dialog of the save the game has loaded (see CareerDialog.tsx); the rows after it, always there, the
 // Keyboard shortcuts dialog (see ShortcutsDialog.tsx) and the Appearance dialog (see AppearanceDialog.tsx). The menu is
-// drawn over the window under its button, as the captain menu of a squad row is (see CaptainMenu.tsx), so that the
+// drawn over the window under its button, as the menu of a squad row is (see SquadRowMenu.tsx), so that the
 // masthead's styles stay off it.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";

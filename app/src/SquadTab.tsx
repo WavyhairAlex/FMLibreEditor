@@ -3,15 +3,27 @@
 // every ban, give everyone the best morale, rest everyone and more; the user picks which of them are buttons), the
 // boxes that freeze the whole team, and the captains. What it writes is logged like any change, and undone from the
 // Changes view, or at once from the line under the buttons. A player's name opens his profile over the squad, which
-// stays as it was behind it.
+// stays as it was behind it. A click on his ability, energy, sharpness, jadedness or morale edits it in its cell (see
+// CellEditing.tsx): what is typed waits, marked, until it is applied in the bar at the foot of the tab.
 
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
 import { Ability } from "./Ability";
 import { BatchTraitsDialog } from "./BatchTraitsDialog";
-import { CaptainMenu } from "./CaptainMenu";
+import { CellEditBar, useCellEditing, type CellColumn, type CellEditing } from "./CellEditing";
 import { DestroyDialog } from "./DestroyDialog";
 import { DevelopmentSpeedSelect, paceAmount, paceTag } from "./DevelopmentSpeed";
 import {
+  applyEdits,
   batchTraitsTeam,
   boostTeam,
   changeLog,
@@ -28,6 +40,7 @@ import { describeError, formatDate, formatNumber } from "./format";
 import { TacticsDialog } from "./TacticsDialog";
 import { intlLocale } from "./i18n";
 import { InfoTip } from "./InfoTip";
+import { startOnClick } from "./inputFocus";
 import {
   appText,
   developmentText,
@@ -47,6 +60,7 @@ import { AbilityChange, useEarlierAbilities } from "./PlayerProgress";
 import type { Loaded, PanelIds } from "./ProfileParts";
 import { SkeletonRows } from "./Skeleton";
 import { SortHeader } from "./SortHeader";
+import { SquadRowMenu, type RowAction } from "./SquadRowMenu";
 import { TeamActionMenu, type MenuAction } from "./TeamActionMenu";
 import { TeamButtonsDialog } from "./TeamButtonsDialog";
 import { useTeamButtons, type TeamButton } from "./teamButtons";
@@ -63,7 +77,7 @@ import type {
   SquadSort,
   TeamAction,
 } from "./types";
-import { EditorContext, ProfileSlotContext } from "./useProfileEditing";
+import { EditorContext, ProfileSlotContext, type LeaveGuard } from "./useProfileEditing";
 
 /**
  * The club's teams with their players, read again whenever `version` changes: the game data was read or written. Like
@@ -116,6 +130,21 @@ const POSITION_ORDER: readonly string[] = [
 ];
 
 const collator = new Intl.Collator(intlLocale);
+
+/** An ability, as its column shows it. */
+const ability = (value: number) => <Ability value={value} />;
+
+/** The columns whose values are edited in their cells, in the order of the table. */
+const VALUE_COLUMNS = {
+  currentAbility: { id: "currentAbility", field: "current_ability", written: ability },
+  potentialAbility: { id: "potentialAbility", field: "potential_ability", written: ability },
+  condition: { id: "condition", field: "condition" },
+  matchSharpness: { id: "matchSharpness", field: "match_sharpness" },
+  jadedness: { id: "jadedness", field: "jadedness" },
+  morale: { id: "morale", field: "morale", written: profileText.morale },
+} satisfies Partial<Record<SquadSort, CellColumn>>;
+
+const EDITED_COLUMNS: readonly CellColumn[] = Object.values(VALUE_COLUMNS);
 
 /** What the player is sorted by in the column `by`; null for what the game does not give: no age, no position. */
 function sortValue(player: SquadPlayer, by: SquadSort): string | number | null {
@@ -203,6 +232,12 @@ export interface Result {
   boost?: boolean;
 }
 
+/** Takes back one change made on its own, for the line that says it was made. */
+async function undoOne(change: LoggedChange): Promise<BatchUndo> {
+  await undoChange(change.id);
+  return { undone: 1, failed: [] };
+}
+
 /** Most refusals the line under the buttons lists. */
 const PROBLEMS_SHOWN = 5;
 
@@ -245,6 +280,8 @@ interface SquadTabProps {
   tools?: (teams: readonly ClubTeam[], team: ClubTeam) => ReactNode;
   /** An additional club-wide view beside the teams, as on My club. */
   extraView?: { label: string; content: ReactNode };
+  /** Told while values wait in the cells of the table, and how to ask about them (see `useCellEditing`). */
+  onHold?: (guard: LeaveGuard) => () => void;
 }
 
 /** Players the table lists alone, picked over it (see `MyClub`): by what picked them, a card's title, and UIDs. */
@@ -264,7 +301,8 @@ export interface OverviewTools {
 }
 
 /** The squad of the club `clubUid`: a switch between its teams, the team's summary and actions, and its table. */
-export function SquadTab({ clubUid, clubName, version, panel, label, overview, tools, extraView }: SquadTabProps) {
+export function SquadTab(props: SquadTabProps) {
+  const { clubUid, clubName, version, panel, label, overview, tools, extraView, onHold } = props;
   const { editable, onEdited } = useContext(EditorContext);
   const loaded = useSquads(clubUid, version);
   // The team Destroy's question is up for.
@@ -299,6 +337,26 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
   const [shown, setShown] = useState<SquadPlayer | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const wasShown = useRef(false);
+  // The values edited in their cells. They are the tab's, not the team's: those of one team wait on while another is
+  // shown.
+  const table = useRef<HTMLTableElement>(null);
+  const cells = useCellEditing<SquadPlayer>({
+    entity: "player",
+    shown: EDITED_COLUMNS,
+    name: (player) => player.name,
+    active: true,
+    version,
+    table,
+    focusRow: (index) => {
+      const row = table.current?.tBodies[0]?.rows[index];
+      row?.querySelector<HTMLElement>(".name-link")?.focus({ preventScroll: true });
+    },
+    // His profile lies over the bar, and would keep the focus from its question.
+    reveal: () => setShown(null),
+    hold: onHold,
+  });
+  // The buttons that write wait for a write of theirs, and for that of the values in the cells.
+  const writing = busy || cells.applying;
 
   const teams = loaded?.details;
   // A team that is no longer there (the game changed) gives way to the first one.
@@ -332,9 +390,10 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
   }, [loaded]);
 
   // Once his profile is closed, focus goes back to the name that opened it, if the squad still has him. Doing it
-  // earlier, with the dialog still up, would only make the dialog take focus back.
+  // earlier, with the dialog still up, would only make the dialog take focus back. Closed for the question about the
+  // values in the cells, it leaves the focus to that.
   useEffect(() => {
-    if (wasShown.current && shown === null && opener.current?.isConnected) {
+    if (wasShown.current && shown === null && opener.current?.isConnected && !cells.confirming) {
       opener.current.focus();
     }
     wasShown.current = shown !== null;
@@ -379,7 +438,7 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
 
   /** Writes for the team `forTeam`: busy until the squad is read again, with the result shown under its buttons. */
   const write = async (forTeam: number, task: () => Promise<Result>) => {
-    if (busy) {
+    if (writing) {
       return;
     }
     setBusy(true);
@@ -507,12 +566,29 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
         message: captainMessage(role, player.name, change.captaincy),
         failed: false,
         problems: [],
-        undo: async () => {
-          await undoChange(change.id);
-          return { undone: 1, failed: [] };
-        },
+        undo: () => undoOne(change),
       };
     });
+
+  // As Remove all in his profile does: the count of his reasons to be unhappy goes to none.
+  const removeUnhappiness = (player: SquadPlayer) =>
+    write(slot, async () => {
+      const { applied, failed } = await applyEdits("player", player.uid, [{ field: "contract.unhappiness", value: 0 }]);
+      if (failed.length > 0) {
+        throw failed[0].error;
+      }
+      const [change] = applied;
+      return {
+        team: slot,
+        message: change ? text.unhappinessRemoved(player.name) : text.refused(player.name, profileText.noUnhappiness),
+        failed: false,
+        problems: [],
+        undo: change ? () => undoOne(change) : null,
+      };
+    });
+
+  const pickRowAction = (target: ClubTeam, action: RowAction, player: SquadPlayer) =>
+    action === "removeUnhappiness" ? removeUnhappiness(player) : makeCaptain(target, action, player);
 
   const sortBy = (by: SquadSort) =>
     setOrder({ by, ascending: order.by === by ? !order.ascending : FIRST_ASCENDING.has(by) });
@@ -593,7 +669,7 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
             <TeamActions
               team={team}
               editable={editable}
-              busy={busy}
+              busy={writing}
               onAction={(action) => void act(team, action)}
               onTactics={() => setTacticsTeam(team)}
               onDestroy={() => setDestroying(team)}
@@ -610,7 +686,7 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
             <TeamFreezes
               team={team}
               editable={editable}
-              busy={busy}
+              busy={writing}
               onFreeze={(kind, on) => void freeze(team, kind, on)}
               onBoost={(on) => void boost(team, on)}
               onDevelopment={(speed) => void develop(team, speed)}
@@ -621,7 +697,7 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
           <ResultLine
             ref={resultBox}
             result={shownResult}
-            busy={busy}
+            busy={writing}
             onUndo={(take) => void undo(slot, take)}
           />
 
@@ -639,7 +715,7 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
           )}
 
           <div className="squad-table-wrap">
-            <table className="grid squad-grid" aria-label={text.tableLabel(teamLabel(team))}>
+            <table ref={table} className="grid squad-grid" aria-label={text.tableLabel(teamLabel(team))}>
               <thead>
                 <tr>
                   {sortHeader("name", "col-name")}
@@ -659,14 +735,16 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
                 </tr>
               </thead>
               <tbody>
-                {players.map((player) => (
+                {players.map((player, index) => (
                   <SquadRow
                     key={player.uid}
                     player={player}
+                    index={index}
                     role={roleOf(team, player.uid)}
                     editable={editable}
-                    busy={busy}
-                    onCaptain={(role) => void makeCaptain(team, role, player)}
+                    busy={writing}
+                    cells={cells}
+                    onAction={(action) => void pickRowAction(team, action, player)}
                     onOpen={(from) => {
                       opener.current = from;
                       setShown(player);
@@ -680,6 +758,10 @@ export function SquadTab({ clubUid, clubName, version, panel, label, overview, t
           </div>
         </>
       )}
+
+      {/* At the foot of the tab, whatever is over it: the values waiting may be another team's. What Apply wrote is said
+          by the notice at the foot of the window, which offers to undo it: the bar says only what went wrong. */}
+      <CellEditBar cells={cells.report?.problems.length === 0 ? { ...cells, report: null } : cells} />
 
       {shown && <PlayerDialog player={shown} version={version} onClose={() => setShown(null)} />}
       {tacticsTeam && (
@@ -1241,11 +1323,15 @@ export function ResultLine({ result, busy, onUndo, ref }: ResultLineProps) {
 
 interface SquadRowProps {
   player: SquadPlayer;
+  /** His place in the table. */
+  index: number;
   /** The role he holds in the shown team. */
   role: CaptainRole | null;
   editable: boolean;
   busy: boolean;
-  onCaptain: (role: CaptainRole) => void;
+  /** The editing of the values in their cells. */
+  cells: CellEditing<SquadPlayer>;
+  onAction: (action: RowAction) => void;
   /** Opens his profile over the squad; `from` is the name, which takes focus back once it is closed. */
   onOpen: (from: HTMLButtonElement) => void;
   /** What his current ability was at the record he is compared with, where the app has one (see `AbilityChange`). */
@@ -1253,15 +1339,41 @@ interface SquadRowProps {
 }
 
 /**
- * One player: his name, which opens his profile over the squad, with his tags and badge by it, his values, and the menu
- * that makes him captain.
+ * One player: his name, which opens his profile over the squad, with his tags and badge by it, his values, those a click
+ * turns into inputs among them, and the menu of what is done to him alone.
  */
-function SquadRow({ player, role, editable, busy, onCaptain, onOpen, earlier }: SquadRowProps) {
+function SquadRow({ player, index, role, editable, busy, cells, onAction, onOpen, earlier }: SquadRowProps) {
   const positions = player.positions.map(positionLabel);
   const fullName = player.fullName !== null && player.fullName !== player.name ? player.fullName : null;
+
+  /** The cell of a value that a click turns into its input, where the game can be written to. */
+  const valueCell = (by: keyof typeof VALUE_COLUMNS, value: ReactNode) => {
+    const column: CellColumn = VALUE_COLUMNS[by];
+    const cell =
+      editable && cells.editable(column) ? (
+        <td className="num cell-click" {...startOnClick(() => cells.begin(player, index, column))}>
+          {value}
+        </td>
+      ) : (
+        <td className="num">{value}</td>
+      );
+    return cells.draw(player, column, cell);
+  };
+
+  // F2 on his name or his menu opens the input of his first value, as on a row of the lists.
+  const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    const on = event.target;
+    const plain = !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+    // Not in the open menu, whose keys come here too although it is drawn elsewhere.
+    if (event.key === "F2" && plain && on instanceof HTMLButtonElement && event.currentTarget.contains(on)) {
+      event.preventDefault();
+      cells.begin(player, index);
+    }
+  };
+
   return (
     // A player who does not play for the team is told apart by his tag, and dimmed.
-    <tr className={player.playsHere ? undefined : "away"}>
+    <tr className={player.playsHere ? undefined : "away"} onKeyDown={onKeyDown}>
       <td className="col-name" title={fullName === null ? player.name : `${player.name}\n${fullName}`}>
         <div className="squad-name">
           <button
@@ -1287,22 +1399,23 @@ function SquadRow({ player, role, editable, busy, onCaptain, onOpen, earlier }: 
         {positions[0] ?? <span className="muted">{profileText.none}</span>}
       </td>
       <td className="num">{player.age ?? profileText.none}</td>
-      <td className="num">
-        <AbilityChange now={player.currentAbility} earlier={earlier} />
-        <Ability value={player.currentAbility} />
-      </td>
-      <td className="num">
-        <Ability value={player.potentialAbility} />
-      </td>
-      <td className="num">{percentText(player.condition)}</td>
-      <td className="num">{percentText(player.matchSharpness)}</td>
-      <td className="num">{formatNumber(player.jadedness)}</td>
-      <td className="num">{profileText.morale(player.morale)}</td>
+      {valueCell(
+        "currentAbility",
+        <>
+          <AbilityChange now={player.currentAbility} earlier={earlier} />
+          {ability(player.currentAbility)}
+        </>,
+      )}
+      {valueCell("potentialAbility", ability(player.potentialAbility))}
+      {valueCell("condition", percentText(player.condition))}
+      {valueCell("matchSharpness", percentText(player.matchSharpness))}
+      {valueCell("jadedness", formatNumber(player.jadedness))}
+      {valueCell("morale", profileText.morale(player.morale))}
       <td className="num">{player.cohesion ?? <span className="muted">{profileText.none}</span>}</td>
       <td className="num">{player.tactics ?? <span className="muted">{profileText.none}</span>}</td>
       <td className="col-actions">
         {player.playsHere && (
-          <CaptainMenu name={player.name} holds={role} editable={editable} busy={busy} onPick={onCaptain} />
+          <SquadRowMenu player={player} holds={role} editable={editable} busy={busy} onPick={onAction} />
         )}
       </td>
     </tr>
