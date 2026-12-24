@@ -72,8 +72,8 @@ pub enum Check {
     Staff,
     /// A club's senior team points back at the club.
     Clubs,
-    /// Players' lists of cohesion entries hold only clubs and nations, with values of 1–100, and most players have
-    /// an entry for their club (see `cohesion.rs`). Guards Max cohesion.
+    /// Players' lists of cohesion entries hold only clubs, with values of 1–100, and nations, with values of 0–100,
+    /// and most players have an entry for their club (see `cohesion.rs`). Guards Max cohesion.
     Cohesion,
     /// Players' records of familiarity hold six lists naming their areas, options of 1–20 and values of at most 100,
     /// and the training manager's histories hold entries for the eight areas (see `familiarity.rs`). Guards Max
@@ -644,7 +644,7 @@ pub(crate) fn check(session: &Session) -> Health {
             teams.add(team_lists(process, layout, team, player.object));
         }
 
-        // His cohesion entries are for clubs and nations, from 1 to 100, and one is for his club.
+        // His cohesion entries are for clubs and nations, with values the game keeps, and one is for his club.
         let record = player.u64(layout, p.relations);
         if let Some(c) = &layout.cohesion
             && is_user_pointer(team)

@@ -1128,10 +1128,14 @@ enum Command {
     /// are the layout's `[cohesion]`, or those given for a layout without it: where they do not hold, it says where
     /// the squad's lists name a club in common. (What FM27 Editor edits as tactical familiarity, player +0x190 on
     /// Windows, is his versatility.) With --set, it sets the cohesion of the club's senior players: this writes.
+    /// Without a club, it counts what every player's list holds, and shows the lists the `cohesion` check does not
+    /// take.
     Cohesion {
         /// The UIDs of the clubs; give several to compare them.
-        #[arg(required = true)]
         clubs: Vec<u32>,
+        /// Without a club: how many of the lists the check does not take to show.
+        #[arg(long, default_value_t = 20)]
+        show: usize,
         /// Where the list of cohesion entries starts in the record of relations: the layout's, else 0x18.
         #[arg(long, conflicts_with = "set")]
         list: Option<String>,
@@ -1889,7 +1893,7 @@ fn run(cli: Cli) -> Result<()> {
         Command::TeamAverage { clubs, tolerance } => {
             team_average(&connect(process, ArraySource::ProfileFirst)?, &clubs, tolerance)
         }
-        Command::Cohesion { clubs, list, club_index, raw, set, restore } => {
+        Command::Cohesion { clubs, show, list, club_index, raw, set, restore } => {
             let session = connect(process, ArraySource::ProfileFirst)?;
             let layout = session.layout.cohesion.as_ref();
             let place = |given: Option<String>, laid: Option<u64>, otherwise: u64| -> Result<u64> {
@@ -1900,6 +1904,10 @@ fn run(cli: Cli) -> Result<()> {
                 club_index: place(club_index, layout.map(|c| c.club_index), 0x8)?,
                 raw,
             };
+            if clubs.is_empty() {
+                ensure!(set.is_none(), "--set takes one club");
+                return cohesion_census(&session, &places, show);
+            }
             cohesion(&session, &clubs, &places)?;
             match set {
                 Some(value) => set_cohesion(&session, &clubs, value, restore),
@@ -9890,6 +9898,146 @@ fn cohesion(session: &Session, clubs: &[u32], places: &CohesionPlaces) -> Result
             );
             println!("    {}", hex(&process.read_bytes(record, 0x60)?));
         }
+    }
+    Ok(())
+}
+
+/// `cohesion` without a club: what the entries of every player's list are for and the values they hold, and the lists
+/// with an entry past what the `cohesion` check takes.
+fn cohesion_census(session: &Session, places: &CohesionPlaces, show: usize) -> Result<()> {
+    let process = &session.process;
+    let players = session.players()?;
+    let clubs = ClubIndex::new(session.clubs()?);
+    let mut own_index: HashMap<u32, i32> = HashMap::new();
+    let (mut no_record, mut not_lists, mut empty, mut lists, mut entries_read) = (0, 0, 0, 0, 0);
+    // How many entries of each kind hold each value past 1..100, how many hold one within it, and the bytes after it.
+    let mut past: BTreeMap<(u8, i8), usize> = BTreeMap::new();
+    let mut within: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut tails: BTreeMap<(u8, [u8; 2]), usize> = BTreeMap::new();
+    let mut shown = Vec::new();
+    let mut odd = 0;
+    // The players at a club: how many, how many of their lists hold an odd entry, and how many one for the club.
+    let (mut at_a_club, mut odd_at_a_club, mut with_own) = (0, 0, 0);
+    // By how long ago he joined the club, the values of their entries for it, and how many have none.
+    const SINCE: [i64; 9] = [0, 1, 3, 7, 14, 28, 60, 180, 365];
+    let mut joined_since: Vec<(Vec<i8>, usize)> = vec![Default::default(); SINCE.len() + 1];
+    let today = session.game_date();
+    let (p, c) = (&session.layout.player, &session.layout.contract);
+    let joined = |player: &fmlibre_core::PlayerSummary| -> Option<FmDate> {
+        let contract = process.read_u64(player.address + p.at(p.contract, player.shift)).ok()?;
+        let bytes = is_user_pointer(contract).then(|| process.read_bytes(contract + c.joined, 4).ok())??;
+        FmDate::from_raw(u16::from_le_bytes([bytes[0], bytes[1]]), u16::from_le_bytes([bytes[2], bytes[3]]))
+    };
+    for player in &players {
+        let (entries, bytes) = match cohesion_list(session, player, places.list)? {
+            CohesionList::NoRecord => {
+                no_record += 1;
+                continue;
+            }
+            CohesionList::NotAList(record, words) => {
+                not_lists += 1;
+                shown.push(format!(
+                    "  {:>10}  {:<28} record {record:#x}: no list there, {words:x?}",
+                    player.uid,
+                    clip(&player.name, 28)
+                ));
+                continue;
+            }
+            CohesionList::Entries(entries, bytes) => (entries, bytes),
+        };
+        lists += 1;
+        empty += usize::from(entries.is_empty());
+        entries_read += entries.len();
+        let own = player.club_uid.and_then(|uid| {
+            if let Some(&index) = own_index.get(&uid) {
+                return Some(index);
+            }
+            let club = clubs.get(uid)?;
+            let index = process.read_u32(club.address + places.club_index).ok()? as i32;
+            own_index.insert(uid, index);
+            Some(index)
+        });
+        let mut is_odd = false;
+        for (entry, stored) in entries.iter().zip(bytes.as_chunks::<COHESION_ENTRY>().0) {
+            *tails.entry((entry.kind, [stored[6], stored[7]])).or_default() += 1;
+            if matches!(entry.kind, 1 | 2) && (1..=100).contains(&entry.value) {
+                *within.entry(entry.kind).or_default() += 1;
+            } else {
+                *past.entry((entry.kind, entry.value)).or_default() += 1;
+                is_odd = true;
+            }
+        }
+        if let Some(own) = own {
+            at_a_club += 1;
+            odd_at_a_club += usize::from(is_odd);
+            let entry = entries.iter().find(|e| e.kind == COHESION_CLUB && e.index == own);
+            with_own += usize::from(entry.is_some());
+            if let (Some(today), Some(joined)) = (today, joined(player)) {
+                let group = SINCE.iter().position(|&days| today <= joined.plus_days(days)).unwrap_or(SINCE.len());
+                match entry {
+                    Some(entry) => joined_since[group].0.push(entry.value),
+                    None => joined_since[group].1 += 1,
+                }
+            }
+        }
+        if is_odd {
+            odd += 1;
+            let club = player.club.as_deref().unwrap_or("no club");
+            let own = own.map_or_else(|| "-".to_owned(), |own| own.to_string());
+            shown.push(format!(
+                "  {:>10}  {:<28} {:>3}  {:<26} joined {:<10} #{own:<6} {}",
+                player.uid,
+                clip(&player.name, 28),
+                player.age.map_or_else(|| "?".to_owned(), |age| age.to_string()),
+                clip(club, 26),
+                iso_date(joined(player)),
+                hex(&bytes)
+            ));
+        }
+    }
+    println!(
+        "{} players: {no_record} without a record of relations, {not_lists} whose record holds no list at +{:#x}, \
+         {lists} lists, {empty} of them empty, {entries_read} entries.",
+        players.len(),
+        places.list
+    );
+    for (kind, count) in &within {
+        println!("  kind {kind}: {count} entries of 1..100");
+    }
+    for ((kind, value), count) in &past {
+        println!("  kind {kind}: {count} entries of {value}");
+    }
+    let mut tails: Vec<_> = tails.into_iter().collect();
+    tails.sort_by_key(|&(_, count)| std::cmp::Reverse(count));
+    let listed: Vec<String> = tails
+        .iter()
+        .take(12)
+        .map(|((kind, tail), count)| format!("kind {kind} {:02x}{:02x} x{count}", tail[0], tail[1]))
+        .collect();
+    println!("  the two bytes after the value: {}", listed.join(", "));
+    println!(
+        "{odd} lists hold an entry past those; of the {at_a_club} players at a club, {odd_at_a_club} have such a list \
+         and {with_own} an entry for the club."
+    );
+    println!("  days since he joined  with an entry  without  its value: least, mean, most");
+    for (group, (values, without)) in joined_since.iter().enumerate() {
+        let label = match (group.checked_sub(1).map(|before| SINCE[before] + 1), SINCE.get(group)) {
+            (_, Some(0)) => "0 or later".to_owned(),
+            (Some(from), Some(&to)) if from == to => from.to_string(),
+            (Some(from), Some(to)) => format!("{from} to {to}"),
+            (from, _) => format!("{} or more", from.unwrap_or(0)),
+        };
+        let spread = match (values.iter().min(), values.iter().max()) {
+            (Some(least), Some(most)) => {
+                let mean = values.iter().map(|&value| f64::from(value)).sum::<f64>() / values.len() as f64;
+                format!("{least:>4} {mean:>6.1} {most:>4}")
+            }
+            _ => "-".to_owned(),
+        };
+        println!("  {label:>20}  {:>13}  {without:>7}  {spread}", values.len());
+    }
+    for line in shown.iter().take(show) {
+        println!("{line}");
     }
     Ok(())
 }

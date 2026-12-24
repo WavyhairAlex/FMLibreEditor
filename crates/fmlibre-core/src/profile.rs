@@ -491,7 +491,7 @@ pub struct CohesionLayout {
     pub index: u64,
     /// `u8`: what the entry is for, 1 a club and 2 a nation.
     pub kind: u64,
-    /// `i8`: the cohesion, 1..100.
+    /// `i8`: the cohesion, 1..100; also 0 with a nation, in a new career.
     pub value: u64,
     /// `i32` in the club object: the index its entries name it by.
     pub club_index: u64,

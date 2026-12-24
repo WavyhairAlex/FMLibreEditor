@@ -589,6 +589,7 @@ fmlibre-probe ties 2000138835                        # secondary nationalities a
 fmlibre-probe tie-set 2000138835 0 --nation 765 --restore   # point tie 0 at England and back: this writes too
 fmlibre-probe teams 680                              # a club's teams: kinds, captains, players' fitness and morale
 fmlibre-probe cohesion 680 --raw                     # each senior player's cohesion with the club, and his other entries
+fmlibre-probe cohesion                               # what every player's entries hold, and those past 1 to 100
 fmlibre-probe familiarity 2188                       # each senior player's record of familiarity, area by area (macOS)
 fmlibre-probe training-history 2188                  # the areas each player's history of training adds up to (macOS)
 fmlibre-probe training-history 2188 --max --grow --restore   # Max tactics' history, and back: this writes too
