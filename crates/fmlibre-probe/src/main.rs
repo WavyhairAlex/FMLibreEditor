@@ -9322,7 +9322,7 @@ fn training_history(
     let mut vectors: HashMap<u32, (u64, [u64; 3])> = HashMap::new();
     for &(id, begin, end, header, capacity) in &nodes {
         ensure!(
-            is_user_pointer(begin) && end >= begin && (end - begin).is_multiple_of(12) && end - begin <= 12 * 4000,
+            is_user_pointer(begin) && end >= begin && (end - begin).is_multiple_of(12),
             "person {id}: the history does not check out"
         );
         ensure!(

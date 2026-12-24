@@ -17,6 +17,7 @@ use serde::Serialize;
 
 use crate::date::FmDate;
 use crate::edit::{Entity, Field};
+use crate::familiarity::HistoriesFound;
 use crate::game::GAME_PLUGIN;
 use crate::locate::{DatePlace, Found, date_candidates};
 use crate::profile::{CohesionLayout, Layout};
@@ -688,17 +689,23 @@ pub(crate) fn check(session: &Session) -> Health {
     // check, and nothing Max tactics could write: that is no failure, or every such build would show the notice of
     // one. Nor is a save whose manager has no club, where the training manager keeps no history.
     let mut tactics = records.result(Check::Tactics, 0.99, String::new());
-    let histories = layout.familiarity.as_ref().and_then(|f| crate::familiarity::histories_hold(session, f));
-    match histories {
+    let histories = layout.familiarity.as_ref().and_then(|f| crate::familiarity::find_histories(session, f));
+    match &histories {
         None => tactics.passed = true,
-        Some((_, holds)) => tactics.passed &= holds,
+        Some(found) => tactics.passed &= found.odd.is_none(),
     }
     tactics.note = match (&layout.familiarity, histories) {
         (None, _) => "not checked: the layout does not place it".to_owned(),
         (Some(_), None) => "not checked: the training manager is not found".to_owned(),
-        (Some(_), Some((0, true))) => "no history of training kept: no club is managed".to_owned(),
-        (Some(_), Some((count, true))) => format!("{count} histories of training hold"),
-        (Some(_), Some((count, false))) => format!("of {count} histories of training, some do not hold"),
+        (Some(_), Some(HistoriesFound { odd: Some(odd), .. })) => {
+            format!("a history of training does not hold: {odd}")
+        }
+        (Some(_), Some(HistoriesFound { count: 0, .. })) => {
+            "no history of training kept: no club is managed".to_owned()
+        }
+        (Some(_), Some(HistoriesFound { count, longest, .. })) => {
+            format!("{count} histories of training hold, the longest of {longest} entries")
+        }
     };
 
     let mut attributes = attributes.result(Check::Attributes, 0.99, String::new());

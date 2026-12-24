@@ -25,6 +25,10 @@
 //! training manager keeps no history for, one who does not train, as when injured, has his record written and his
 //! history left as it is: the game makes one when he trains.
 //!
+//! A longer history keeps its length, up to 50 entries for each area: those keep it full for as long as the game keeps
+//! them, 251 days, so more would add nothing. The game drops an entry by its age alone and has no limit on how many a
+//! player has: without one here, a history dated today again every few months would only ever grow (#434).
+//!
 //! Custom tactics writes both for a percentage of it. In the record, the entry for each area's option goes to that
 //! percentage, and the others are capped so that none wins over it: one for another option reads less by 1,000 for each
 //! step between the codes. His shapes go to it. His history is written as training whose weights add up to it in each
@@ -72,12 +76,16 @@ const SHAPE_VALUE: usize = 0xE;
 /// The tag of a history entry for an area that takes an option (its bytes +2); a shape's has the code of the player's
 /// place in the formation there.
 const AREA_TAG: u16 = 0x0C8C;
-/// The entries of history Max tactics writes for each area, at least.
+/// The entries of history Max tactics writes for each area, at least, and at most: 50 that weigh 2 fill an area, and
+/// none weighs less until the game drops it (see `AGE`).
 const ENTRIES_PER_AREA: usize = 18;
+const MOST_PER_AREA: usize = 50;
 /// The longest lists the editor reads: no record list on the Benevento save held more than 8, no history more than 170.
+/// Up to 0.6.1 Max tactics let a history grow past 4,000, the limit then, where it was pressed for years (#434): its
+/// next press cuts such a list short, so it has to be read.
 const MOST_RECORD_ENTRIES: u64 = 64;
 const MOST_SHAPES: u64 = 64;
-const MOST_HISTORY: u64 = 4_000;
+const MOST_HISTORY: u64 = 20_000;
 /// More human managers than a save holds, and more players than one keeps a history for.
 const MOST_MANAGERS: u64 = 64;
 const MOST_NODES: usize = 10_000;
@@ -307,7 +315,7 @@ impl Session {
         let Some(keeper) = training_keeper(process, f, process.read_u64(self.plugin.base + rva)?, club.address)? else {
             return Ok(None);
         };
-        let histories = histories(process, f, keeper)?.ok_or(MoveError::NotListed)?;
+        let histories = histories(process, f, keeper)?.map_err(|_| MoveError::NotListed)?;
         Ok(Some(
             histories
                 .into_iter()
@@ -345,7 +353,7 @@ impl Session {
         let Some(keeper) = training_keeper(process, f, process.read_u64(self.plugin.base + rva)?, club.address)? else {
             return Ok(None);
         };
-        let histories = histories(process, f, keeper)?.ok_or(MoveError::NotListed)?;
+        let histories = histories(process, f, keeper)?.map_err(|_| MoveError::NotListed)?;
         Ok(Some(TeamTactic { options, today: date.day_of_year() - 1, histories }))
     }
 
@@ -471,10 +479,14 @@ fn training_keeper(
     Ok(None)
 }
 
+/// The histories of training one object of the training manager's holds, by person id; or the first thing in them that
+/// does not check out, in a few words for the checks.
+type Histories = Result<HashMap<u32, List>, String>;
+
 /// The history of training the training manager's object at `keeper` holds for each player, by person id: its map's
-/// nodes walked from the root, as the C++ library lays them out (see `tree.rs`). `None` where a node or a list does
+/// nodes walked from the root, as the C++ library lays them out (see `tree.rs`), up to the first node or list that does
 /// not check out.
-fn histories(process: &Process, f: &FamiliarityLayout, keeper: u64) -> Result<Option<HashMap<u32, List>>, MoveError> {
+fn histories(process: &Process, f: &FamiliarityLayout, keeper: u64) -> Result<Histories, MoveError> {
     let mut found = HashMap::new();
     let (walk, root) = f.tree.root(process, keeper + f.players)?;
     let mut stack = vec![root];
@@ -482,28 +494,46 @@ fn histories(process: &Process, f: &FamiliarityLayout, keeper: u64) -> Result<Op
         if !walk.is_node(process, node)? {
             continue;
         }
+        let after = |odd: String| Ok(Err(format!("after {} that do, {odd}", found.len())));
         if found.len() >= MOST_NODES {
-            return Ok(None);
+            return after("more players than a club has".to_owned());
         }
         let id = process.read_u32(node + f.person)?;
-        let Some(list) = read_list(process, node + f.history, HISTORY_ENTRY, MOST_HISTORY)? else {
-            return Ok(None);
+        let header = node + f.history;
+        let Some(list) = read_list(process, header, HISTORY_ENTRY, MOST_HISTORY)? else {
+            return after(odd_list(list_words(process, header)?));
         };
-        if !list.bytes.as_chunks::<{ HISTORY_ENTRY as usize }>().0.iter().all(|e| history_entry_holds(e)) {
-            return Ok(None);
+        let entries = list.bytes.as_chunks::<{ HISTORY_ENTRY as usize }>().0;
+        if let Some(at) = entries.iter().position(|e| !history_entry_holds(e)) {
+            return after(format!("entry {} of {} is {:02x?}", at + 1, entries.len(), entries[at]));
         }
         found.insert(id, list);
         stack.extend(walk.children(process, node)?);
     }
-    Ok(Some(found))
+    Ok(Ok(found))
+}
+
+/// What is wrong with a history that [`read_list`] does not take, from the three words that place it.
+fn odd_list([begin, end, capacity]: [u64; 3]) -> String {
+    let entries = end.saturating_sub(begin) / HISTORY_ENTRY;
+    if is_user_pointer(begin) && end <= capacity && entries > MOST_HISTORY {
+        format!("one of {entries} entries, over the {MOST_HISTORY} the editor reads")
+    } else {
+        format!("no list of entries at {begin:#x}, {end:#x}, {capacity:#x}")
+    }
+}
+
+/// The three words `(begin, end, capacity)` of the list at `header`.
+fn list_words(process: &Process, header: u64) -> Result<[u64; 3], MoveError> {
+    let words = process.read_bytes(header, 24)?;
+    let word = |i: usize| u64::from_le_bytes(words[i * 8..i * 8 + 8].try_into().expect("8 bytes"));
+    Ok([word(0), word(1), word(2)])
 }
 
 /// The list in `(begin, end, capacity)` at `header`, of entries of `size` bytes; `None` where the words there are not
 /// those of a list of at most `most` of them, a buffer and none past its capacity, or of an empty list without a buffer.
 fn read_list(process: &Process, header: u64, size: u64, most: u64) -> Result<Option<List>, MoveError> {
-    let words = process.read_bytes(header, 24)?;
-    let word = |i: usize| u64::from_le_bytes(words[i * 8..i * 8 + 8].try_into().expect("8 bytes"));
-    let was = [word(0), word(1), word(2)];
+    let was = list_words(process, header)?;
     // An empty list the game has not given a buffer yet: some players' records have six of them.
     if was == [0; 3] {
         return Ok(Some(List { header, was, bytes: Vec::new() }));
@@ -560,34 +590,48 @@ pub(crate) fn record_holds(process: &Process, f: &FamiliarityLayout, at: u64) ->
     matches!(read_record(process, f, at), Ok(Some(_)))
 }
 
-/// How many players the training manager keeps a history for, and whether every one checks out: for the checks.
-/// `None` where the training manager is not found. A manager without a club has none listed.
-pub(crate) fn histories_hold(session: &Session, f: &FamiliarityLayout) -> Option<(u64, bool)> {
+/// The histories of training the training manager keeps, for the checks: how many players it keeps one for, the entries
+/// of the longest, and the first thing that does not check out, in a few words; none where every one does.
+#[derive(Debug, Default)]
+pub(crate) struct HistoriesFound {
+    pub(crate) count: u64,
+    pub(crate) longest: u64,
+    pub(crate) odd: Option<String>,
+}
+
+/// Looks through every history of training the training manager keeps, for the checks. `None` where the training
+/// manager is not found. A manager without a club has none listed.
+pub(crate) fn find_histories(session: &Session, f: &FamiliarityLayout) -> Option<HistoriesFound> {
     let process = &session.process;
+    let fails = |why: &str| Some(HistoriesFound { odd: Some(why.to_owned()), ..HistoriesFound::default() });
     let rva = session.training_manager_rva()?;
     let Some(manager) = process.read_u64(session.plugin.base + rva).ok().filter(|&m| is_user_pointer(m)) else {
-        return Some((0, false));
+        return fails("no training manager where it should be");
     };
     let (first, last) =
         (process.read_u64(manager + f.managers).ok()?, process.read_u64(manager + f.managers + 8).ok()?);
     if first == last {
-        return Some((0, true));
+        return Some(HistoriesFound::default());
     }
     if !is_user_pointer(first) || last < first || last - first > 8 * MOST_MANAGERS {
-        return Some((0, false));
+        return fails("no list of managers in the training manager");
     }
-    let (mut count, mut holds) = (0, true);
+    let mut all = HistoriesFound::default();
     for at in (first..last).step_by(8) {
-        let Some(keeper) = process.read_u64(at).ok().filter(|&k| is_user_pointer(k)) else {
-            holds = false;
-            continue;
+        let found = match process.read_u64(at).ok().filter(|&k| is_user_pointer(k)) {
+            Some(keeper) => histories(process, f, keeper).unwrap_or_else(|err| Err(err.to_string())),
+            None => Err("a manager without an object".to_owned()),
         };
-        match histories(process, f, keeper) {
-            Ok(Some(found)) => count += found.len() as u64,
-            _ => holds = false,
+        match found {
+            Ok(found) => {
+                all.count += found.len() as u64;
+                let entries = found.values().map(|list| list.bytes.len() as u64 / HISTORY_ENTRY).max();
+                all.longest = all.longest.max(entries.unwrap_or(0));
+            }
+            Err(odd) => all.odd = all.odd.or(Some(odd)),
         }
     }
-    Some((count, holds))
+    Some(all)
 }
 
 /// Whether a history entry looks like the game's: an area from 0 to 7, the tag of an option's area for the first six,
@@ -808,11 +852,13 @@ fn end_within(was: [u64; 3], bytes: u64) -> Option<u64> {
 }
 
 /// A player's history rewritten as training done today: on the tactic's options and his shapes, at the factors' most,
-/// the areas taken in turn, as many entries as he had and at least [`ENTRIES_PER_AREA`] for each area.
+/// the areas taken in turn, as many entries as he had, but at least [`ENTRIES_PER_AREA`] and at most [`MOST_PER_AREA`]
+/// for each area.
 fn today_history(tactic: &TeamTactic, history: &[u8]) -> Vec<u8> {
     let shapes = shapes_of(history);
     let areas: Vec<usize> = (0..8).filter(|&a| a < OPTION_AREAS || shapes[a - OPTION_AREAS].is_some()).collect();
-    let count = (history.len() / HISTORY_ENTRY as usize).max(ENTRIES_PER_AREA * areas.len());
+    let had = history.len() / HISTORY_ENTRY as usize;
+    let count = had.clamp(ENTRIES_PER_AREA * areas.len(), MOST_PER_AREA * areas.len());
     let mut out = Vec::with_capacity(count * HISTORY_ENTRY as usize);
     for i in 0..count {
         let area = areas[i % areas.len()];
@@ -976,6 +1022,105 @@ mod tests {
         // No room for one entry more, or no buffer yet: grown elsewhere.
         assert_eq!(end_within(full, bytes + HISTORY_ENTRY), None);
         assert_eq!(end_within([0; 3], bytes), None);
+    }
+
+    /// A history of `entries` entries, on the shapes of [`history_with_shapes`].
+    fn history_of(entries: usize) -> Vec<u8> {
+        history_with_shapes().into_iter().cycle().take(entries * HISTORY_ENTRY as usize).collect()
+    }
+
+    #[test]
+    fn a_history_keeps_its_length_up_to_what_keeps_every_area_full() {
+        let t = tactic();
+        assert_eq!(today_history(&t, &history_of(300)).len(), 300 * 12);
+        let cut = today_history(&t, &history_of(5_600));
+        assert_eq!(cut.len(), 8 * MOST_PER_AREA * 12);
+        // Full for as long as the game keeps the entries, as with all 5,600: no more would add anything.
+        let areas = |days: u16| history_areas(&cut, &t.options, shapes_of(&cut), (t.today + days) % 365);
+        for days in [0, 41, 83, 251] {
+            assert_eq!(areas(days), [Some(100); 8], "{days} days on");
+        }
+        assert_eq!(areas(252), [Some(0); 8]);
+        // Cut once, it is the same again: a second press writes nothing.
+        assert_eq!(today_history(&t, &cut), cut);
+    }
+
+    /// Max tactics pressed every eight months, before the game drops an entry, for ten years of training three tactics
+    /// (44 entries a week at most): the list grew past the 4,000 the editor read then (#434).
+    #[test]
+    fn a_history_does_not_grow_with_every_press() {
+        let (t, trained) = (tactic(), history_of(35 * 44));
+        let mut history = history_of(300);
+        for _ in 0..15 {
+            history = today_history(&t, &history);
+            history.extend_from_slice(&trained);
+        }
+        assert_eq!(history.len(), 8 * MOST_PER_AREA * 12 + trained.len());
+    }
+
+    /// Histories in memory of the test's own, in a map as the training manager keeps one on Windows (see
+    /// `Session::over`): Windows only.
+    #[cfg(windows)]
+    #[test]
+    fn a_history_grown_long_is_read_and_cut_in_its_buffer_and_put_back() {
+        use crate::session::Blocks;
+
+        let memory = Blocks::new(64);
+        let process = Process::open_read_write(std::process::id()).expect("the test opens its own process");
+        let session = Session::over(process, crate::layout_for(27).expect("FM27 layout"));
+        let f = session.layout.familiarity.clone().expect("the layout places the histories");
+        // The map's head, and two players in it: 1 at the root, whose list is short, and 2, his left child.
+        let (keeper, head, short, long) = (memory.at(0), memory.at(1), memory.at(2), memory.at(3));
+        let place = |node: u64, left: u64, person: u32, begin: u64, entries: u64, room: u64| {
+            session.put_pointer(node, left);
+            session.put_pointer(node + 0x10, head);
+            session.put(node + f.person, &person.to_le_bytes());
+            for (i, word) in [begin, begin + 12 * entries, begin + 12 * (entries + room)].into_iter().enumerate() {
+                session.put_pointer(node + f.history + 8 * i as u64, word);
+            }
+        };
+        session.put_pointer(keeper + f.players, head);
+        session.put_pointer(head + 8, short);
+        session.put(head + 0x19, &[1]);
+        place(short, long, 1, memory.at(4), 2, 0);
+        session.put(memory.at(4), &history_of(2));
+        let begin = memory.at(5);
+        place(long, head, 2, begin, 5_600, 100);
+        session.put(begin, &history_of(5_600));
+        let read = || histories(&session.process, &f, keeper).expect("the test's own memory");
+
+        let before = read().expect("both check out").remove(&2).expect("the long one");
+        assert_eq!(before.bytes, history_of(5_600));
+        // Max tactics on a record at its best already: the history alone is written, in the buffer it has.
+        let t = tactic();
+        let known =
+            record([&[(19, BEST)], &[(17, BEST)], &[(10, BEST)], &[(4, BEST)], &[(20, BEST)], &[(10, BEST)]], &[BEST]);
+        let plan = session.plan_player_tactics(&t, 2, known, Some(&before), BEST);
+        assert_eq!((plan.patches.len(), plan.grow.len(), plan.after.overall), (2, 0, 100));
+        session.write_patches(&plan.patches).expect("the test's own memory");
+        let cut = read().expect("both check out").remove(&2).expect("the long one");
+        assert_eq!(cut.was, [begin, begin + 12 * 8 * MOST_PER_AREA as u64, before.was[2]]);
+        assert_eq!(cut.bytes, today_history(&t, &before.bytes));
+        let TacticsPlan { player, before: from, after, patches, .. } = plan;
+        session.undo_tactics(&TacticsSet { player, before: from, after, patches }).expect("nothing changed it since");
+        let back = read().expect("both check out").remove(&2).expect("the long one");
+        assert_eq!((back.was, back.bytes), (before.was, before.bytes));
+
+        // One that does not check out is told, with why: an entry that is none of the game's, a list longer than the
+        // editor reads, words that place no list.
+        session.put(begin + 12 * 9, &0x1FFu16.to_le_bytes());
+        assert_eq!(
+            read().expect_err("a day past the year"),
+            "after 1 that do, entry 10 of 5600 is [ff, 01, b7, 3a, 07, 00, 00, 00, 01, 00, 00, 00]"
+        );
+        place(long, head, 2, begin, MOST_HISTORY + 1, 0);
+        assert_eq!(
+            read().expect_err("too long"),
+            "after 1 that do, one of 20001 entries, over the 20000 the editor reads"
+        );
+        place(long, head, 2, 0x18, 1, 0);
+        assert_eq!(read().expect_err("no buffer"), "after 1 that do, no list of entries at 0x18, 0x24, 0x24");
+        std::hint::black_box(&memory);
     }
 
     #[test]
