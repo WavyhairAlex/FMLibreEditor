@@ -175,6 +175,7 @@ it connects again and puts it back. A value you write yourself during the boost 
 - Arrange a transfer for the game to make on its next day (Windows, and Macs with Apple
   silicon): the game moves the player, pays the fee, and keeps the move in his career
   history, with this season's matches at his old club, as it does for its own transfers.
+  A player who needs a work permit to play for the new club gets it with the move.
   The selling club can get a share of the next sale or a share of the profit on that sale,
   1% to 50%: one of the two, as the game pays only one. This is also how a player of a B team
   that the game keeps as a club of its own (Real Madrid Castilla) is moved.

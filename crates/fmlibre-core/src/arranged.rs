@@ -10,11 +10,12 @@
 //! - an offer of the transfer manager's list of offers, agreed (state 19): the player, the buying team twice, the
 //!   selling team, the fee in pounds, the offer's number, the day it was made, the day it lapses and the day of the
 //!   move. It is laid out as one of the game's own agreed transfers, whose bytes it starts from, in a slot of the game's
-//!   pool of offers;
+//!   pool of offers. Its number is its place in the list, by which the game finds it on the day (see
+//!   `next_offer_number`);
 //! - the contract he is to have: his own, copied, with the buying club's senior team, from the day of the move (see
 //!   `signing.rs`), in a slot of the game's pool of contracts;
-//! - an entry naming that contract and the offer's number, agreed and waiting (state 2), in the player's record of
-//!   entries, and the offer's number in his record of offers' numbers;
+//! - an entry naming that contract and the offer's number, agreed and waiting (state 2) with his work permit granted, in
+//!   the player's record of entries, and the offer's number in his record of offers' numbers;
 //! - the move due on that day, in the manager's list of them (the player, the day, the offer's number), and the flag the
 //!   manager raises while one is due. Without it the game shows the transfer as arranged for 1 January 1900 and never
 //!   makes it.
@@ -54,8 +55,9 @@ use crate::transfer::{
 const MOST_OFFERS: u64 = 200_000;
 
 /// The flags of the agreed transfers the game makes most, and the states of an offer: still to be answered by the club
-/// (0) or by the player (8), agreed (19), made (20).
+/// (0) or by the player (8), called off (16), agreed (19), made (20).
 const TRANSFER_FLAGS: u32 = 0x40;
+const CALLED_OFF: u8 = 16;
 const AGREED: u8 = 19;
 const MADE: u8 = 20;
 const UNDER_WAY: [u8; 3] = [0, 8, 19];
@@ -79,6 +81,12 @@ const OFFER_STANDS: i64 = 30;
 /// a transfer with a fee and for a loan.
 const NO_AMOUNT: i32 = -9_999_999;
 const WAITING: u8 = 2;
+/// The state of the entry of a deal that was called off.
+const ENTRY_CALLED_OFF: u8 = 4;
+/// An entry whose work permit is granted. As the game makes the move, it gives the player the permit where he needs one
+/// to play for the club, and nothing where he does not. With 1, which the game keeps for a player who needs none, a
+/// foreigner joins an English club without a permit and may not play.
+const PERMIT_GRANTED: u8 = 2;
 const TRANSFER_KIND: u8 = 2;
 const LOAN_KIND: u8 = 1;
 
@@ -196,6 +204,8 @@ pub struct ArrangedPlan {
     pub terms: NewContract,
     /// For a loan, its terms.
     pub loan: Option<LoanDeal>,
+    /// The writes that call off a deal of his that the game never made and left agreed (see `missed_deal`).
+    called_off: Vec<Patch>,
     /// The offer and the contract, and where each goes.
     offer: (Vec<u8>, Placement),
     contract: (Vec<u8>, Placement),
@@ -389,6 +399,23 @@ fn loan_contract_bytes(
     bytes
 }
 
+/// The number of the next offer in the game's list of `offers`: its first empty place, or its end. An offer's number is
+/// its place in that list, by which the game finds it on the day of the move. The list has empty places in a career just
+/// started, and where the game has let go of offers: one past the highest number is not its end then.
+fn next_offer_number(offers: &[u64]) -> usize {
+    offers.iter().position(|&offer| offer == 0).unwrap_or(offers.len())
+}
+
+/// Whether `offer` is agreed for a day before `today`. With no move due for the player either, the game has passed over
+/// the deal and never makes it: up to 0.6.1 the numbers the editor gave its offers in a career just started led the game
+/// to other offers. The game's own deals keep their move due until they are made.
+fn missed_day(t: &TransfersLayout, offer: &[u8], today: FmDate) -> bool {
+    let day = t.offer_move_day as usize;
+    let day = Kind::Date.decode(&offer[day..day + 4]);
+    // An unset day reads as 0: that deal is left alone.
+    offer[t.offer_state as usize] == AGREED && (1..today.to_number()).contains(&day)
+}
+
 /// How good a model one of the game's offers is for an arranged transfer, the higher the better, or None for one
 /// neither agreed nor made. What the editor does not write is the model's, the bytes from +0x84 on among it, and they
 /// go with the kind of the transfer: so first a transfer with a fee, not a free move at the end of a contract or a
@@ -430,7 +457,7 @@ fn loan_model_rank(t: &TransfersLayout, l: &LoanOfferLayout, offer: &[u8]) -> Op
     )
 }
 
-/// An entry's bytes: the contract, the offer's number, agreed and waiting, and its `kind`.
+/// An entry's bytes: the contract, the offer's number, agreed and waiting with the work permit granted, and its `kind`.
 fn entry_bytes(t: &TransfersLayout, contract: u64, number: u32, kind: u8) -> Vec<u8> {
     let mut entry = vec![0u8; t.entry_size as usize];
     let mut put = |at: u64, value: &[u8]| entry[at as usize..at as usize + value.len()].copy_from_slice(value);
@@ -441,7 +468,7 @@ fn entry_bytes(t: &TransfersLayout, contract: u64, number: u32, kind: u8) -> Vec
     put(t.entry_date, &UNSET_DATE);
     put(t.entry_state, &[WAITING]);
     put(t.entry_one_again, &[1]);
-    put(t.entry_agreed, &[1]);
+    put(t.entry_permit, &[PERMIT_GRANTED]);
     put(t.entry_kind, &[kind]);
     entry
 }
@@ -672,13 +699,15 @@ impl Session {
             }
         }
 
-        // The game's offers: none may be under way for him, and the new one takes the next number and count. The
-        // model is one of the game's own offers of the class wanted, the best first (see model_rank, loan_model_rank).
+        // The game's offers: none may be under way for him, and the new one takes the next place and count. The model
+        // is one of the game's own offers of the class wanted, the best first (see model_rank, loan_model_rank).
         let manager = self.transfer_manager(t)?;
-        let offers = self.manager_list(manager + t.offers)?;
+        let offers = self.manager_list(manager + t.offers)?.elements(process)?;
+        let number = u32::try_from(next_offer_number(&offers)).map_err(|_| MoveError::NoTransfers)?;
         let classes = self.offer_classes(t);
-        let (mut number, mut count, mut models) = (0u32, 0u32, Vec::new());
-        for offer in offers.elements(process)? {
+        let mut called_off = Patches::default();
+        let (mut count, mut models) = (0u32, Vec::new());
+        for offer in offers.into_iter().filter(|&offer| offer != 0) {
             let Ok(bytes) = process.read_bytes(offer, t.offer_size as usize) else {
                 continue;
             };
@@ -686,9 +715,13 @@ impl Session {
             let half = |at: u64| u32::from_le_bytes(bytes[at as usize..at as usize + 4].try_into().expect("4 bytes"));
             let state = bytes[t.offer_state as usize];
             if word(t.offer_person) == person && UNDER_WAY.contains(&state) {
-                return Err(MoveError::DealUnderWay);
+                if !missed_day(t, &bytes, today) || self.move_is_due(t, manager, person)? {
+                    return Err(MoveError::DealUnderWay);
+                }
+                let entries_at = leaving.object + layout.player.at(t.player_entries, 0);
+                self.call_off(t, offer, &bytes, entries_at, today, &mut called_off)?;
+                continue;
             }
-            number = number.max(half(t.offer_number));
             count = count.max(half(t.offer_count));
             let rank = match loan_layouts {
                 None if classes.transfer_model(word(0)) => model_rank(t, &bytes),
@@ -708,7 +741,7 @@ impl Session {
             person,
             buyer: joining.senior,
             seller: leaving.employer,
-            number: number + 1,
+            number,
             count: count + 1,
             today,
             move_day,
@@ -792,6 +825,7 @@ impl Session {
                 Deal::Loan(loan) => Some(loan),
                 Deal::Transfer { .. } => None,
             },
+            called_off: called_off.0,
             offer: (offer, offer_at),
             contract: (contract, contract_at),
             object: leaving.object,
@@ -866,7 +900,7 @@ impl Session {
         placed: &mut (u64, u64),
     ) -> Result<Vec<Patch>, MoveError> {
         let p = &self.layout.player;
-        let mut links = Patches::default();
+        let mut links = Patches(plan.called_off.clone());
         let offer_bytes = if plan.sell_on.is_some() || plan.profit_share.is_some() {
             let sell_on = payment_layout(t, t.payment_next_sale);
             let profit = profit_layout(t);
@@ -906,7 +940,7 @@ impl Session {
         let numbers_at = plan.object + p.at(t.player_offer_numbers, 0);
         self.add_to_record(t, numbers_at, &plan.offer_number.to_le_bytes(), &mut links, blocks)?;
         // The offer, then the move due, once all they lead to is in place; then the flag that a move is due.
-        self.add_to_list(plan.manager + t.offers, &offer.to_le_bytes(), &mut links, blocks)?;
+        self.add_offer(plan.manager + t.offers, plan.offer_number, offer, &mut links, blocks)?;
         self.add_to_list(plan.manager + t.due, &due.to_le_bytes(), &mut links, blocks)?;
         let flag = self.process.read_bytes(plan.manager + t.due_flag, 1)?;
         links.push(plan.manager + t.due_flag, flag, [1]);
@@ -1052,6 +1086,65 @@ impl Session {
         Ok(())
     }
 
+    /// Whether the manager's list of moves due names the player whose person block is `person`.
+    fn move_is_due(&self, t: &TransfersLayout, manager: u64, person: u64) -> Result<bool, MoveError> {
+        let due = PointerList::read_or_empty(&self.process, manager + t.due)?.ok_or(MoveError::NoTransfers)?;
+        Ok(due.elements(&self.process)?.iter().any(|&at| self.process.read_u64(at + t.due_person).ok() == Some(person)))
+    }
+
+    /// Calls off the deal of the offer at `offer`, whose bytes are `bytes`, as the game calls off one: the offer in that
+    /// state from `today`, and the entry of the player's record at `entries_at` that waits for it. Until then the game
+    /// takes the player to have accepted a contract, and lets no club sign him.
+    fn call_off(
+        &self,
+        t: &TransfersLayout,
+        offer: u64,
+        bytes: &[u8],
+        entries_at: u64,
+        today: FmDate,
+        patches: &mut Patches,
+    ) -> Result<(), MoveError> {
+        let moved = t.offer_moved as usize;
+        patches.push(offer + t.offer_state, [AGREED], [CALLED_OFF]);
+        patches.push(offer + t.offer_moved, &bytes[moved..moved + 4], Kind::Date.encode(today.to_number(), &[0; 4]));
+        let record = self.process.read_u64(entries_at)?;
+        if record == 0 {
+            return Ok(());
+        }
+        let entries = PointerList::read_or_empty(&self.process, record)?.ok_or(MoveError::UnusualContract)?;
+        let number = &bytes[t.offer_number as usize..t.offer_number as usize + 4];
+        for entry in entries.elements(&self.process)? {
+            let held = self.process.read_bytes(entry, t.entry_size as usize)?;
+            let at = t.entry_number as usize;
+            if held[t.entry_state as usize] == WAITING && held[at..at + 4] == *number {
+                patches.push(entry + t.entry_state, [WAITING], [ENTRY_CALLED_OFF]);
+            }
+        }
+        Ok(())
+    }
+
+    /// Puts `offer` at its `number` in the manager's list of offers at `header`: in the empty place there, or at the
+    /// end of a list without one. Refused where the game has changed the list since.
+    fn add_offer(
+        &self,
+        header: u64,
+        number: u32,
+        offer: u64,
+        patches: &mut Patches,
+        blocks: &mut Vec<u64>,
+    ) -> Result<(), MoveError> {
+        let list = self.manager_list(header)?;
+        let place = u64::from(number);
+        match place.cmp(&list.len()) {
+            std::cmp::Ordering::Less => {
+                patches.push(list.begin_address() + 8 * place, 0u64.to_le_bytes(), offer.to_le_bytes());
+                Ok(())
+            }
+            std::cmp::Ordering::Equal => self.add_to_list(header, &offer.to_le_bytes(), patches, blocks),
+            std::cmp::Ordering::Greater => Err(MoveError::Changed { address: header }),
+        }
+    }
+
     /// Gives back blocks of the game's heap, as far as it can.
     fn give_back(&self, blocks: &[u64]) {
         for &block in blocks.iter().rev() {
@@ -1186,7 +1279,36 @@ mod tests {
         assert_eq!(entry.len(), 0x48);
         assert_eq!(&entry[0x10..0x18], &0x1a1_e5c8_43d8u64.to_le_bytes());
         assert_eq!(&entry[0x28..0x30], &[0x3d, 0x14, 0, 0, 0x81, 0x69, 0x67, 0xff]);
-        assert_eq!(&entry[0x3E..0x42], &[2, 1, 1, 2]);
+        // Agreed and waiting, his work permit granted, a transfer with a fee.
+        assert_eq!(&entry[0x3E..0x42], &[2, 1, 2, 2]);
+    }
+
+    #[test]
+    fn a_deal_is_missed_once_its_day_has_passed() {
+        let t = layout();
+        let today = FmDate::from_number(20260713).expect("a date");
+        let mut offer = offer_bytes(&t, &vec![0; t.offer_size as usize], agreed(today), 200_000_000);
+        // Agreed for the 14th: still to be made on that day, and missed from the next.
+        assert!(!missed_day(&t, &offer, today));
+        assert!(!missed_day(&t, &offer, today.plus_days(1)));
+        assert!(missed_day(&t, &offer, today.plus_days(2)));
+        // One the game has made is not a missed one, nor is one without a day.
+        offer[t.offer_state as usize] = MADE;
+        assert!(!missed_day(&t, &offer, today.plus_days(2)));
+        offer[t.offer_state as usize] = AGREED;
+        let day = t.offer_move_day as usize;
+        offer[day..day + 4].copy_from_slice(&UNSET_DATE);
+        assert!(!missed_day(&t, &offer, today.plus_days(2)));
+    }
+
+    #[test]
+    fn an_offer_takes_the_first_empty_place_as_its_number() {
+        // After a load the list is as long as its offers: the next one goes to its end.
+        assert_eq!(next_offer_number(&[0x10, 0x20, 0x30]), 3);
+        assert_eq!(next_offer_number(&[]), 0);
+        // A career just started has empty places after its offers, and the game leaves others where it lets offers go.
+        assert_eq!(next_offer_number(&[0x10, 0x20, 0, 0, 0]), 2);
+        assert_eq!(next_offer_number(&[0x10, 0, 0x30, 0]), 1);
     }
 
     #[test]

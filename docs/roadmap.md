@@ -459,7 +459,8 @@ changes many at once, and undo.
     `relation-kinds` (room) and `relation-blocks` (how the allocator places the buffers).
   - [x] No work permit needed: England or Scotland as a nation a player needs no work permit in, the relation (109)
     the game gives players of the EU who were in the United Kingdom before Brexit, for as many days as theirs have
-    left. In the same dialog, with an (i). Ordinary work permits are kept elsewhere, not yet found.
+    left. In the same dialog, with an (i). An ordinary work permit is a flag of the player's (see
+    [fm27-nationality.md](recon/fm27-nationality.md)), which the game sets as it makes a transfer.
   - [x] Names (#79): a player's first, last, common and full name, from the Rename button of his profile. A person
     points at entries of the game's tables of first, last and common names, which a save keeps by their ids; the full
     name is a string of his own. A new name is made as the game makes one for a new person: a slot of its pool of

@@ -227,7 +227,7 @@ archives; the editor leaves them to the game.
 | --- | --- |
 | An offer (`FULL_TRANSFER_OFFER`, 0xD0 bytes, a slot of the game's pool of them) | in the manager's list of offers (`+0x20`) |
 | The contract the player is to have (`db::FULL_CONTRACT`), from the day of the move | named by the entry below |
-| An entry of 0x48 bytes: the contract, the offer's number, agreed and waiting (state 2) | in the player's record of entries (`+0x328`) |
+| An entry of 0x48 bytes: the contract, the offer's number, agreed and waiting (state 2), his work permit | in the player's record of entries (`+0x328`) |
 | The offer's number | in the player's record of offers' numbers (`+0x320`) |
 | The move due: the player's person block, the day, the offer's number (16 bytes) | in the manager's list of moves due (`+0x50`) |
 | A flag that a move is due | the manager's `+0x68` |
@@ -242,6 +242,36 @@ archives; the editor leaves them to the game.
   becomes the player's running one, the move due is let go of and the flag dropped; the player's team, last fee and day,
   last club and the day he left it are set, records and news written, the fee paid. Eze's screen then showed Arsenal
   2026/27 with his matches and West Ham 2026/27 with the fee.
+
+**The offer's number is its place in the manager's list of offers**, counted from 0, and on the day the game finds the
+offer by it. All 3,995 offers of a Steam save (27314995, FM 27.2.1) had the number of their place, as had every offer
+the game made in two careers begun for this. A loaded save's list is as long as its offers. In a career just started it
+has empty places (null): 1,060 places on 13 July 2026, with offers in the first 543. The game puts its next offer in the
+first empty one, and so does the editor; where there is none, at the end.
+
+Up to 0.6.1 the editor gave its offer one past the highest number and added it at the list's end. After a load that is
+the same place. In a career just started it is not (#428): the game's next offer took the place that number names, and
+on the day the game found that one, let go of the move due and made no move. Of 15 transfers arranged on the first day
+of a new Chelsea career, Kylian Mbappé's from Real Madrid to Manchester City for £200M among them, none was made.
+Numbered by their place, the same 15 were all made in another new career, Mbappé's from the app's dialog, while a 16th
+numbered the old way was not; two loans arranged a week later were made too.
+
+**A deal the game missed** that way stays agreed (19) with its entry waiting (2), but with no move due. The game says
+the player "has already accepted a contract offer" and lets no club sign him. It called four of the 15 off itself two
+days after: the offer in state 16 with that day at `+0x70`, the entry in state 4. The other eleven were as they were 40
+days on. So arranging a transfer for such a player first calls the old deal off in the same way; five arranged so were
+made. A deal counts as missed when its day has passed and no move due names the player. The game's own agreed offers all
+had their move due, 61 on that save and 54 on another, though for 26 and 23 of them the day in the offer itself had
+passed (most of them players on loan at the club that is to buy them on 1 July 2027). Moved at once to the club of the
+missed deal, a player is free of it too, as the game closes the offer (15); moved at once to a third club, he is not.
+
+**The work permit** of the deal is the entry's `+0x40`: 0 not settled, 1 none needed, 2 granted. The game makes the move
+whatever it says. With 2 it gives the player his permit (`0x04` of his byte at `+0x2A0`, see `fm27-nationality.md`) as
+it makes the move, where he needs one, and nothing where he does not: of the 15, the nine foreigners who joined English
+clubs had it, and the other six did not (three English players, Erling Haaland, who is English too, and moves to Bayern
+and Barcelona). With 1, which the editor wrote up to 0.6.1, a foreigner joins an English club without one: his page
+shows "Wp", he gets no squad number, and may not play. The club got it for Mbappé within a week, but not for Lautaro
+Martínez at Chelsea in ten days. The editor writes 2. A player moved at once is given none either.
 
 **The game's heap.** The game lets go of the move due, and of the manager's lists when it grows them, with the C
 runtime's `free()`: the 8 bytes before such a block are Windows's own heap header (its last byte `0x80` while free,
