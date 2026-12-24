@@ -40,7 +40,11 @@ had it for England and 2 for Scotland (Youri Tielemans, Timothy Castagne, Daniel
 Kristoffer Ajer for Scotland), all with a count of 514 or 515, which goes down by one a day: it
 read 835 and 836 on the save of September 2026. Players with an ordinary work permit, such as
 Lisandro Martínez at Manchester United, have nothing of the kind in their list; the game names a
-class `db::WORK_PERMIT_EXEMPTION_INFO`, of which the save had no object. The editor gives the
+class `db::WORK_PERMIT_EXEMPTION_INFO`, of which the save had no object. Their permit is a flag of
+the player's own: `0x04` of the byte at `+0x2A0` on Windows. On a Steam save of July 2026 (27314995)
+it was set for 590 of the 613 foreigners without the relation at clubs in England, 113 of 115 in
+Scotland, 19 of 20 in Wales and 3 of 5 in Northern Ireland, for none of the 114 players with the
+relation, and for one of about 6,080 British and Irish players. The editor gives the
 relation as the game does (value 0, level 255), with the count of the first player of the save
 who has one, so that it ends with theirs, or ten years where no one has it.
 

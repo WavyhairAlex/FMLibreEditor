@@ -30,9 +30,9 @@ Each such contract is held by an entry of `0x48` bytes. The entries lie one afte
 | `+0x10` | pointer | the contract; null in many entries (360 of the 1,045 on Game Pass), which are to be left out |
 | `+0x20` | pointer | set only when the human manager's club is the one the player would join (RootTourist); set in none with a contract on Game Pass |
 | `+0x28` | `i32` | the number of the transfer offer it came from (`FULL_TRANSFER_OFFER +0x5C`); -1 for a contract at his own club |
-| `+0x3E` | `u8` | state: 1 offered, 2 agreed and waiting for its day, 3 turned down or lost; 4 in two entries |
+| `+0x3E` | `u8` | state: 1 offered, 2 agreed and waiting for its day, 3 turned down or lost, 4 called off |
 | `+0x3F` | `u8` | 1 in every entry |
-| `+0x40` | `u8` | 0 while offered and once lost, 1 once agreed (2 in 23 agreed entries, 5 in one) |
+| `+0x40` | `u8` | the work permit: 0 not settled (while offered, and once lost), 1 none needed, 2 granted (23 agreed entries; see `fm27-transfers.md`) |
 | `+0x41` | `u8` | kind (below) |
 
 The kinds, with the 685 entries that have a contract on Game Pass:
@@ -86,7 +86,7 @@ for one player.
 | `+0x40`, `+0x48` | pointers | the buying team, twice (the same in 606 of the 633) |
 | `+0x50` | pointer | the selling team; null for a player without a club (331) |
 | `+0x58` | `u32` pounds | the fee paid up front |
-| `+0x5C` | `u32` | the offer's number, which the entry of its contract holds at `+0x28` |
+| `+0x5C` | `u32` | the offer's number: its place in the manager's list of offers, counted from 0. The entry of its contract holds it at `+0x28` |
 | `+0x60` | `u32` | a count of the offers made in the save: 1 for one of 30 November 2024, 3,887 for the newest |
 | `+0x6C` | date | the day after `+0x70` on open offers, a week after it on accepted ones, unset on most finished ones |
 | `+0x70` | date | RootTourist: the day of acceptance, then the day of the move; open offers already hold the day they were made |
@@ -95,9 +95,9 @@ for one player.
 | `+0x8D` | `u8` | state (below) |
 | `+0xA8` | pointer | how the fee is paid (below); null for most offers without a fee |
 
-The number at `+0x5C` is not a count: numbers come back (the newest offer on Game Pass is 536, one of September 2027
-is 1,596), so an entry is matched to its offer by the number and the player together. That way 206 of the Game Pass
-entries found their offer.
+The number at `+0x5C` is a place, not a count: as the game fills the places of offers it let go of, numbers come back
+(the newest offer on Game Pass is 536, one of September 2027 is 1,596), so an entry is matched to its offer by the
+number and the player together. That way 206 of the Game Pass entries found their offer.
 
 | `+0x8D` | What it is | On Game Pass | The entry of its contract |
 | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ entries found their offer.
 | 19 | agreed with the player, waiting for the day of the move | 51 | state 2 (51) |
 | 15 | not named before: the contract came to nothing | 143 | state 3 (141) |
 | 20 | completed | 370 | gone (one left, in state 3) |
-| 16 | not known | 2 | state 4 (2) |
+| 16 | agreed, then called off, on the day at `+0x70` | 2 | state 4 (2) |
 | 3 | not known | 2 | |
 
 ## The loan offer

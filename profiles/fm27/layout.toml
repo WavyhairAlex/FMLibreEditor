@@ -30,7 +30,8 @@ person_block_shifts = [0x0, 0xF8]
 # no women's football: the flag was set for none of its 59,284 players, while the byte's other flags
 # read as on the Mac (0x02 for about half the players, 0x40 and 0x80 for a few hundred).
 gender = 0x2A1
-# u8 of flags, the byte before the gender's: 0x08 is set for a player the game made, as at a youth intake (see
+# u8 of flags, the byte before the gender's: 0x04 is his work permit in the United Kingdom
+# (docs/recon/fm27-nationality.md), and 0x08 is set for a player the game made, as at a youth intake (see
 # crates/fmlibre-core/src/youth_intake.rs). On the Game Pass save of 16 January 2028 it was set for 1,783 players, 16.2
 # years old on average, and they were exactly the players with a UID from 2,002,068,314 up, the ones the game numbered
 # itself: every club's intake (Fenerbahçe's eleven of 11 March 2027) and the youth candidates it let go.
@@ -786,7 +787,7 @@ offer_buyer = 0x40        # the senior team he joins
 offer_buyer_again = 0x48  # the same
 offer_seller = 0x50       # the team that employs him
 offer_fee = 0x58          # u32 pounds
-offer_number = 0x5C       # u32: the entries and the moves due name the offer by it
+offer_number = 0x5C       # u32, its place in the manager's list: the entries and the moves due name the offer by it
 offer_count = 0x60        # u32: a count of the offers made
 offer_unset = [0x64, 0x68] # i32 -1
 offer_accepted = 0x6C     # date, unset until the move
@@ -812,7 +813,7 @@ entry_no_amount = 0x2C    # i32 -9,999,999
 entry_date = 0x38         # date, unset
 entry_state = 0x3E        # u8: 2 agreed and waiting
 entry_one_again = 0x3F    # u8 1
-entry_agreed = 0x40       # u8 1
+entry_permit = 0x40       # u8, his work permit for the club he joins: 0 not settled, 1 none needed, 2 granted
 entry_kind = 0x41         # u8: 2 a transfer with a fee
 due_size = 0x10
 due_person = 0x00         # the player's person block

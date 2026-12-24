@@ -259,7 +259,8 @@ pub struct TransfersLayout {
     pub entry_date: u64,
     pub entry_state: u64,
     pub entry_one_again: u64,
-    pub entry_agreed: u64,
+    /// u8: his work permit for the club he joins: 0 not settled, 1 none needed, 2 granted.
+    pub entry_permit: u64,
     pub entry_kind: u64,
     /// A move due on a day: its size, and where it keeps the person block, the day and the offer's number.
     pub due_size: u64,
