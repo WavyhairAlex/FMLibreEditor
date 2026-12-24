@@ -420,6 +420,34 @@ mod tests {
         assert_eq!(std::hint::black_box(&image).len(), 0x40);
     }
 
+    /// As on Windows, an object is told by the class its vtable's type info names, also where the compiler set the top
+    /// bit of the name's pointer.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_object_is_told_by_the_name_of_its_class() {
+        let process = Process::open_read(std::process::id()).expect("open this process");
+        // Memory of the test's own stands in for the plugin: two classes, 0x100 bytes apart, each with its name at 0x10,
+        // its type info at 0x40 (whose second word points at the name) and, at 0x68, the pointer to it before the vtable.
+        let mut image = vec![0u64; 0x200 / 8];
+        let base = image.as_ptr() as u64;
+        let mut put = |at: usize, data: &[u8]| {
+            for (at, &byte) in (at..).zip(data) {
+                image[at / 8] |= u64::from(byte) << (8 * (at % 8));
+            }
+        };
+        for (at, name, top) in [(0, "11SAVE_SYSTEM", NON_UNIQUE), (0x100, "N5other11SAVE_SYSTEME", 0)] {
+            put(at + 0x10, name.as_bytes());
+            put(at + 0x48, &((base + at as u64 + 0x10) | top).to_le_bytes());
+            put(at + 0x68, &(base + at as u64 + 0x40).to_le_bytes());
+        }
+        let plugin = Module { name: "test".to_owned(), base, size: 0x200, path: std::path::PathBuf::new() };
+        let heap = [base + 0x70, base + 0x170, 0, base + 0x70, base + 0x1000];
+        let address = |at: usize| &raw const heap[at] as u64;
+        let objects = (0..heap.len()).map(address).chain([8]);
+        assert_eq!(of_class(&process, &plugin, objects, "SAVE_SYSTEM"), [address(0), address(3)]);
+        assert_eq!(std::hint::black_box(&image).len(), 0x40);
+    }
+
     /// A class's name right after other bytes, as game_plugin keeps `game_plugin::GAME_UI`'s, is found by the type
     /// info that points at it; the same name ending a pointer's name, whose type info points at its start, is not.
     #[cfg(target_os = "macos")]

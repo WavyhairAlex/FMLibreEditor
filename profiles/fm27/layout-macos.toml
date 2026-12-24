@@ -350,6 +350,15 @@ player_person = 0x390     # in the identity block, 8 bytes in, as on Windows
 class = "game_plugin::GAME_UI"
 loads = 0x100
 
+# The game's one object of the class SAVE_SYSTEM, laid out as on Windows but for the class of the folder, and pointed at
+# by one static of the plugin, 0x60 after the first of the game's own object (docs/recon/fm27-save-file.md). It holds the
+# name of the loaded save. Read on Steam build 27314995, Apple silicon.
+[save_system]
+class = "SAVE_SYSTEM"
+folder = 0x18
+folder_class = "sicore::PATH_ITEM_DARWIN"
+name = 0x28
+
 # What a human manager has picked for his club. The match engine keeps it, for each tactic, as prepared tactics: 26
 # slots of the game's person ids (a player's `player_person`), the starting eleven in the order of the formation's
 # positions, then the substitutes; an empty slot holds 0xFFFFFFFF. Measured on the Arsenal save on

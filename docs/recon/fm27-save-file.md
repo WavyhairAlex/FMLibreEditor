@@ -124,5 +124,14 @@ its strings with the length before the text, and `Session::save_file` finds it a
 /Users/<user>/Library/Application Support/Sports Interactive/Football Manager 27/games/<name>.fm
 ```
 
-A name with letters outside ASCII is held as UTF-8 and read whole. The save system has not been read there, so the
-editor goes by the paths alone.
+A name with letters outside ASCII is held as UTF-8 and read whole.
+
+The save system is there too, laid out as on Windows (Steam build 27314995, Apple silicon, 2026-12-24): one
+`SAVE_SYSTEM`, one static that points at it (`game_plugin+0x57E0BC0`, 0x60 after the first static of `GAME_UI`), the
+folder of the saves at `+0x18`, a `sicore::PATH_ITEM_DARWIN`, and the name of the loaded save at `+0x28`. The editor
+reads the name in 0.01 s.
+
+It behaves as on Windows. A new career begun after another save had no name, while the only path in memory was that
+save's; once saved, it had its name within a second and its path two seconds later. While the game loaded a save, the
+name could not be read for about five seconds, with the path of the save before it still there. The Intel half of the
+plugin has both classes too (looked up in the file, not read in a running game).
