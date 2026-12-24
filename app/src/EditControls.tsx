@@ -1,13 +1,22 @@
 // What editing draws: the inputs, which take the place of the values they change, the Edit button, and the bar under a
 // profile.
 
-import { useContext, useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+  type MouseEventHandler,
+  type ReactNode,
+} from "react";
 import { valueText, type Pending } from "./editDraft";
 import { isoFromNumber, isStoredFiner } from "./editing";
 import { currencySymbol } from "./format";
+import { dropSecondClick, selectOnClick } from "./inputFocus";
 import { changesText, choiceLabel, editText, fieldLabel, valueChange } from "./labels";
 import {
-  SavedContext,
+  ShownValuesContext,
   useEditableField,
   useEditSession,
   type ProfileEditing,
@@ -22,9 +31,10 @@ export const LOWER_IS_BETTER = new Set<string>(["injury_proneness", "dirtiness",
  * input, with the sign of the chosen currency before it for an amount of money and the percent sign after it for a percentage, or a
  * date input (`YYYY-MM-DD`, with the calendar of the browser) for a date. A field that holds a code from a list is a
  * select of its choices, and a yes-or-no a checkbox with the name of the field, or with Yes or No `inFact`, where the
- * label beside it names the field. A number that may be left empty says "none" while it is. A changed input is
- * outlined in the accent colour and says what it was; one that cannot be applied is outlined as an error. Nothing while
- * the profile is not being edited.
+ * label beside it names the field. A number that may be left empty says "none" while it is. One click in a number
+ * selects all of it, so that a new one is typed over it (see `selectOnClick`). A changed input is outlined in the
+ * accent colour and says what it was; one that cannot be applied is outlined as an error. Nothing while the profile is
+ * not being edited.
  */
 export function EditInput({ field, inFact = false }: { field: string; inFact?: boolean }) {
   const session = useEditSession();
@@ -103,6 +113,7 @@ export function EditInput({ field, inFact = false }: { field: string; inFact?: b
       aria-label={label}
       title={title || undefined}
       {...common}
+      onMouseDown={date ? undefined : selectOnClick}
       onChange={(e) => session.type(field, e.currentTarget.value)}
       // A wheel turned over the focused input would change its value: let go of it, so the profile scrolls instead.
       onWheel={(e) => e.currentTarget.blur()}
@@ -148,16 +159,55 @@ export function EditInput({ field, inFact = false }: { field: string; inFact?: b
 
 /**
  * `children` while the profile is read, the input of `field` in their place while it is edited. `inFact`: the value of
- * a fact, whose label names the field (see `EditInput`).
+ * a fact, whose label names the field (see `EditInput`). A click on the value starts the editing at its input.
  */
 export function EditableValue({ field, inFact, children }: { field: string; inFact?: boolean; children: ReactNode }) {
   const editing = useEditableField(field);
-  const saved = useContext(SavedContext).has(field);
+  const shown = useShownValue(field);
   if (editing) {
     return <EditInput field={field} inFact={inFact} />;
   }
-  // A value just written is lit in green for a moment, where it is shown: the change landed.
-  return saved ? <span className="just-saved">{children}</span> : children;
+  return shown.className === "" ? children : <span {...shown}>{children}</span>;
+}
+
+interface ShownValueProps {
+  className: string;
+  onMouseDown?: MouseEventHandler;
+  onClick?: MouseEventHandler;
+}
+
+/**
+ * What the element around the value of `field` has while the profile is read. A click on a value that can be edited
+ * starts the editing, as the Edit button does, with the focus in the input that takes its place: the class gives it the
+ * frame of an input under the pointer. It is no Tab stop, as a profile has dozens of them: from the keyboard, Edit does
+ * it. A value just written is lit in green for a moment, where it is shown: the change landed. With no `field` it is a
+ * value like any other.
+ */
+export function useShownValue(field: string | undefined): ShownValueProps {
+  const { saved, start } = useContext(ShownValuesContext);
+  if (field === undefined) {
+    return { className: "" };
+  }
+  const className = [start && "click-to-edit", saved.has(field) && "just-saved"].filter(Boolean).join(" ");
+  if (start === null) {
+    return { className };
+  }
+  return {
+    className,
+    // The end of a drag that selected the value, to copy it, is a click too. What was selected before goes at the
+    // press, as the browser would keep it until after the click.
+    onMouseDown: (event) => {
+      if (event.button === 0) {
+        window.getSelection()?.removeAllRanges();
+      }
+    },
+    onClick: () => {
+      if (window.getSelection()?.isCollapsed ?? true) {
+        dropSecondClick();
+        start(field);
+      }
+    },
+  };
 }
 
 /** The Edit button in the header of a profile. It stays while editing, pressed, and then ends the editing like Done. */
@@ -175,7 +225,7 @@ export function EditButton({ editing, ready }: { editing: ProfileEditing; ready:
       aria-busy={editing.stage === "loading" || undefined}
       disabled={!ready}
       data-tip={editText.editTitle}
-      onClick={active ? editing.done : editing.begin}
+      onClick={active ? editing.done : () => editing.begin()}
     >
       {editText.edit}
     </button>

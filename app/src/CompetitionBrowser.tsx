@@ -13,6 +13,7 @@ import { FilterBar } from "./FilterBar";
 import { describeError, formatNumber } from "./format";
 import { intlLocale } from "./i18n";
 import { InfoTip } from "./InfoTip";
+import { selectOnClick } from "./inputFocus";
 import { competitionsText as text, profileText, substitutionRuleText } from "./labels";
 import { NationFlag, PICTURE_SIZE, WithPicture } from "./Picture";
 import { GroupTitle, ProfileFrame } from "./ProfileParts";
@@ -687,6 +688,7 @@ function RuleRow(props: RuleRowProps) {
             aria-invalid={status === " invalid" || undefined}
             value={typed}
             disabled={disabled}
+            onMouseDown={selectOnClick}
             onChange={(e) => onType(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {

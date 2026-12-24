@@ -1,6 +1,6 @@
 // Connecting and reading: the build, the checks, the in-game date, the lists and the profiles. Writes nothing.
 import { SHOWN, VIS, sleep } from "../lib/app.mjs";
-import { humanClubs, topClubs } from "../lib/witness.mjs";
+import { findPlayer, humanClubs, topClubs } from "../lib/witness.mjs";
 
 export const name = "connect";
 export const writes = false;
@@ -89,15 +89,37 @@ export async function run({ app, report, connection: c }) {
   await app.waitFor(logo, "a club's logo in the players' rows");
   // The club's name as the button has it: a club with no logo has its initials in the cell's text, before the name.
   const clubName = await app.js(`${logo}.getAttribute("aria-label")`);
-  await app.click(logo, `the logo of ${clubName}`);
-  const activeTab = `document.querySelector("nav.tabs .tab.active")?.firstChild?.textContent`;
-  const clubHeading = `${VIS}(".profile:not(.popup) h2")?.textContent ?? ""`;
-  await app.waitFor(`${activeTab} === "Clubs" && (${clubHeading}).includes(${JSON.stringify(clubName)})`,
-    `the profile of ${clubName}`, 30000).catch(() => {});
-  const shownClub = await app.js(clubHeading);
-  report.check("a club's logo opens the club", (await app.js(activeTab)) === "Clubs" && shownClub.includes(clubName),
-    `${shownClub} (expected ${clubName})`);
+  await opensClub(app, report, "a club's logo opens the club", logo, clubName);
   await app.openTab("Players");
+
+  // So does its name in a profile (#432): here, that of the club a player on loan belongs to.
+  const loaned = await findPlayer(app, (details) => details.loan?.parentUid != null);
+  if (loaned) {
+    const { uid, name: loanee, loan } = loaned.player;
+    const search = `${VIS}(".search input")`;
+    await app.setInput(search, String(uid));
+    await app.waitFor(`${rows}.length === 1 && ${rows}[0].textContent.includes(${JSON.stringify(loanee)})`, "the row of a player on loan");
+    await app.click(`${rows}[0]`, "his row");
+    await app.waitFor(`${profile} && ${profile}.getAttribute("aria-busy") === "false"`, "his profile", 30000);
+    const parent = `${profile}.querySelector('.clauses.loan .club-link[data-mini="club:${loan.parentUid}"]')`;
+    await opensClub(app, report, "a club's name in a profile opens the club", parent, loan.parent);
+    await app.openTab("Players");
+    await app.press("Escape");
+    await app.setInput(search, "");
+  } else {
+    report.skip("a club's name in a profile opens the club", "no player on loan among the best players of the best known clubs");
+  }
+}
+
+/** Clicks `link`, a logo or a name of the club `club`: the Clubs tab shows its profile. */
+async function opensClub(app, report, check, link, club) {
+  await app.click(link, `the link to ${club}`);
+  const activeTab = `document.querySelector("nav.tabs .tab.active")?.firstChild?.textContent`;
+  const heading = `${VIS}(".profile:not(.popup) h2")?.textContent ?? ""`;
+  await app.waitFor(`${activeTab} === "Clubs" && (${heading}).includes(${JSON.stringify(club)})`, `the profile of ${club}`, 30000)
+    .catch(() => {});
+  const shown = await app.js(heading);
+  report.check(check, (await app.js(activeTab)) === "Clubs" && shown.includes(club), `${shown} (expected ${club})`);
 }
 
 /** The modifiers of a mouse or key event of the debugging connection: Alt, Ctrl and Shift. */

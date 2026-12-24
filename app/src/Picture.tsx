@@ -178,14 +178,15 @@ function hueOf(name: string): number {
 }
 
 /**
- * Shows the profile of the club `uid` in the Clubs tab, as a club's logo asks (see `ClubLogo`); `before` runs once the
- * club is there to show, to close the dialog the logo was in. `App` provides it while it is connected.
+ * Shows the profile of the club `uid` in the Clubs tab, as a club's logo or name asks (see `ClubLogo`, `ClubLink`);
+ * `before` runs once the club is there to show, to close the dialog the click was in. `App` provides it while it is
+ * connected.
  */
 export type OpenClub = (uid: number, before?: () => void) => void;
 
 export const ClubOpener = createContext<OpenClub | null>(null);
 
-/** Closes the profile shown as a dialog that a logo is in (see `ProfileFrame`); null outside one. */
+/** Closes the profile shown as a dialog that a logo or a club's name is in (see `ProfileFrame`); null outside one. */
 export const DialogCloser = createContext<(() => void) | null>(null);
 
 interface ClubLogoProps {
@@ -250,6 +251,36 @@ export function ClubLogo({ uid, name, size, label = "", open = false }: ClubLogo
       }}
     >
       <Picture kind="club" id={uid} size={size} label="" fallback={badge} />
+    </button>
+  );
+}
+
+/**
+ * A club's logo and its name in a line of text, as one button that shows the club's profile (see `ClubOpener`). The
+ * name reads as the words around it until the pointer or the keyboard is on it, then as a link; a mini profile of the
+ * club comes with the pointer. Not a button for a club without a UID, or where nothing opens a club.
+ */
+export function ClubLink({ uid, name }: { uid: number | null; name: string }) {
+  const opener = useContext(ClubOpener);
+  const closeDialog = useContext(DialogCloser);
+  const mini = uid === null ? undefined : `club:${uid}`;
+  const logo = <ClubLogo uid={uid} name={name} size={PICTURE_SIZE.textLogo} />;
+  if (uid === null || opener === null) {
+    return (
+      <WithPicture inline picture={logo}>
+        <span data-mini={mini}>{name}</span>
+      </WithPicture>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="picture-text club-link"
+      data-mini={mini}
+      onClick={() => opener(uid, closeDialog ?? undefined)}
+    >
+      {logo}
+      <span className="club-link-name">{name}</span>
     </button>
   );
 }

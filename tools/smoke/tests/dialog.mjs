@@ -1,6 +1,7 @@
 // A player opened from a club's squad, as a dialog over it: focus kept in it, Escape (on an (i) button the note's
-// first, then the dialog's), the Transfer dialog over it, and the question before unapplied edits are thrown away. Then
-// a member of staff opened from the club's Staff tab the same way (#311). Writes nothing.
+// first, then the dialog's), the Transfer dialog over it, a click on a value that starts the editing at its input
+// (#432), and the question before unapplied edits are thrown away. Then a member of staff opened from the club's Staff
+// tab the same way (#311). Writes nothing.
 import { SHOWN, VIS, sleep } from "../lib/app.mjs";
 import { topClubs } from "../lib/witness.mjs";
 
@@ -102,6 +103,27 @@ export async function run({ app, report }) {
   await app.waitFor(`!${PICKER}`, "the picker to close", 5000);
   report.check("Escape closes only the picker, and Compare is no longer pressed",
     await app.js(`!!${POPUP} && ${POPUP}.querySelector(".compare-toggle").getAttribute("aria-pressed") === "false"`));
+
+  // A click on a value edits it, as Edit does (#432): the inputs take the values' places, and the one of the value
+  // clicked has the focus with its number selected, to be typed over. One click in another input selects that one's.
+  await app.profileTab("Attributes");
+  const value = `[...${POPUP}.querySelectorAll("dd.click-to-edit")].find(${SHOWN})`;
+  const clicked = await app.js(`({ label: ${value}.previousElementSibling.textContent, number: ${value}.textContent.replace(/\\D/g, "") })`);
+  const inFocus = `(() => { const input = document.activeElement;
+    return { label: input.getAttribute("aria-label"), number: input.value, selected: String(getSelection()) }; })()`;
+  await app.click(value, `the value of ${clicked.label}`);
+  await app.waitFor(`${POPUP}.classList.contains("editing") && document.activeElement.matches("input.edit-input")`, "the inputs");
+  const input = await app.js(inFocus);
+  report.check("a click on a value edits it: its input has the focus, with the number selected",
+    input.label === clicked.label && input.number === clicked.number && input.selected === clicked.number,
+    `${clicked.label} ${clicked.number}: ${JSON.stringify(input)}`);
+  await app.shot("dialog-click-to-edit");
+  await app.click(`[...${POPUP}.querySelectorAll("dd input.edit-input")].filter(${SHOWN})[1]`, "another input");
+  const other = await app.js(inFocus);
+  report.check("one click in another input selects its number",
+    other.label !== input.label && other.number !== "" && other.selected === other.number, JSON.stringify(other));
+  await app.press("Escape");
+  await app.waitFor(`${POPUP} && !${POPUP}.classList.contains("editing")`, "the inputs to go, the dialog to stay", 5000);
 
   await app.click(`${POPUP}.querySelector(".edit-toggle")`, "Edit");
   await app.waitFor(`${POPUP}.classList.contains("editing") && ${POPUP}.querySelector("input.edit-input")`, "the inputs");
