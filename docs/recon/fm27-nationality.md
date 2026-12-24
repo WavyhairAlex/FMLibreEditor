@@ -44,7 +44,9 @@ class `db::WORK_PERMIT_EXEMPTION_INFO`, of which the save had no object. Their p
 the player's own: `0x04` of the byte at `+0x2A0` on Windows. On a Steam save of July 2026 (27314995)
 it was set for 590 of the 613 foreigners without the relation at clubs in England, 113 of 115 in
 Scotland, 19 of 20 in Wales and 3 of 5 in Northern Ireland, for none of the 114 players with the
-relation, and for one of about 6,080 British and Irish players. The editor gives the
+relation, and for one of about 6,080 British and Irish players. On the Mac it is the same bit at
+`+0x3A0`: the game set it there as it moved ten foreigners to clubs in England and Scotland (see
+[the notes on transfers](fm27-transfers.md)). The editor gives the
 relation as the game does (value 0, level 255), with the count of the first player of the save
 who has one, so that it ends with theirs, or ten years where no one has it.
 

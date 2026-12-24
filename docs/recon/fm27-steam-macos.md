@@ -674,14 +674,16 @@ Japan), so it failed or passed there by how many of them its sample of 2,000 pla
 | First day of the career | Players | Entries at 0 | Lists that held, before | Now |
 |---|---|---|---|---|
 | Steam 27314995, 13 July 2026, Cardiff | 50,098 | 590 | 1,740 of 1,763 (98.7%): failed | 1,763 of 1,763 |
+| Steam 27314995 on the Mac, 13 July 2026, Chelsea | 37,144 | 406 | 1,687 of 1,708 (98.8%): failed | 1,708 of 1,708 |
 | Game Pass 0.9.2701.0, 13 July 2026, a Turkish club | 48,415 | 585 | 1,758 of 1,782 (98.7%): failed | 1,782 of 1,782 |
 | Game Pass, 13 July 2026, no club, men's leagues of five countries | 35,149 | 415 | 1,702 of 1,717 (99.1%): passed | 1,717 of 1,717 |
 | Game Pass, 3 August 2026, an English women's club | 46,858 | 869 | 1,698 of 1,726 (98.4%): failed | 1,726 of 1,726 |
 
-- Every one was for a nation, with 0 at `+6`, and no club's entry was at 0. The 869 were mostly older players' (a median
-  age of 32), but 80 were under 24.
+- Every one was for a nation, with 0 at `+6` (on the Mac in the 19 looked at), and no club's entry was at 0. The 869
+  were mostly older players' (a median age of 32), but 80 were under 24.
 - They do not last. On Steam all 590 were at 0 up to 16 July and none on 17 July: the game had raised them to 1, as
-  Lloris's list and Eiji Kawashima's show. In the third career all 415 were there on 15 July and none on 20 July.
+  Lloris's list and Eiji Kawashima's show. In the Game Pass career without a club all 415 were there on 15 July and
+  none on 20 July, and on the Mac all 406 on 16 July and none on 23 July.
 - The three diagnostics in the issues that show the check failing are from such days too: 23 June (#274), 5 July
   (#428) and 13 July 2026 (#427, a career with Cardiff on this Steam build).
 
