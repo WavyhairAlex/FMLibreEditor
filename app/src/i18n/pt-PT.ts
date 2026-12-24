@@ -55,27 +55,28 @@ const entityCount: Record<Entity, (count: number) => string> = {
 const entityNouns: Record<Entity, string> = { player: "jogadores", staff: "funcionários", club: "clubes" };
 
 /**
- * Squad statuses, by the codes contracts hold them as; named as the game's contract screen names them. 15, 16,
- * 17, 20 and 21 are goalkeepers' (21 is the game's "Emergency Backup" too).
+ * Squad statuses, by the codes contracts hold them as; named as the game's Portuguese text names them. 15 to 18, 20 and
+ * 21 are goalkeepers' (21 is the game's "Emergency Backup" too).
  */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
-  1: "Jogador estrela",
+  1: "Estrela",
   2: "Jogador importante",
   3: "Titular regular",
   4: "Jogador do plantel",
-  5: "Suplente de impacto",
-  7: "Jogador de grupo",
-  9: "Reserva de emergência",
+  5: "Arma secreta",
+  7: "Suplente",
+  9: "Jogador de reserva",
   10: "Promessa no imediato",
   11: "Promessa para o futuro",
   13: "Jovem",
   14: "Titular da equipa B",
   15: "Guarda-redes titular",
   16: "Guarda-redes das taças",
-  17: "Guarda-redes das taças nacionais",
-  20: "Reserva",
-  21: "Reserva de emergência (guarda-redes)",
-  22: "Excedentário",
+  17: "Guarda-redes de taças nacionais",
+  18: "Guarda-redes de taças internacionais",
+  20: "Guarda-redes suplente",
+  21: "Jogador de reserva",
+  22: "Jogador excedentário",
 };
 
 /** The kinds of contract, by the codes contracts hold them as; 8, 10 and 11 are the MLS's, and the game
@@ -145,6 +146,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} não é um valor válido para ${field(p.field)}: aceita de ${p.min} a ${p.max}.`,
   "edit.notADate": (p) => `${p.value} não é uma data válida para ${field(p.field)}.`,
   "edit.notAChoice": (p) => `${p.value} não é um dos valores que ${field(p.field)} aceita.`,
+  "edit.goalkeepersOnly": () => "Este estatuto é só para guarda-redes.",
+  "edit.outfieldOnly": () => "Este estatuto não é para guarda-redes.",
   "edit.taken": (p) => `O número ${p.value} já está a ser usado: ${p.name ?? `o jogador com UID ${p.uid}`} usa essa camisola.`,
   "edit.unsupported": (p) => `${field(p.field)} não pode ser alterado desta forma: ${p.reason}.`,
   "edit.noRecord": (p) => `${field(p.field)} não pode ser alterado aqui: o registo está ausente ou não coincide.`,

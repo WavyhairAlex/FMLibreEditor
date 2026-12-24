@@ -209,8 +209,7 @@ before trusting them.
   - captain and vice-captain;
   - heal all, inspire all (morale to 20) and refresh all (energy and match
     sharpness to 100%), each undone as one batch.
-- [ ] Next: suspensions ("Unban All"), and the squad status codes past 5 (youth and
-  backup roles), once the game's own data names them.
+- [ ] Next: suspensions ("Unban All").
 - [x] Team cohesion: Max cohesion in the squad tab, and each player's cohesion in its
   table, guarded by the `cohesion` check. No single stored value matched ten clubs'
   readings because the game works the team's cohesion out from each player's: his entry
@@ -512,7 +511,8 @@ changes many at once, and undo.
     page for Kane, Haaland, Alex Scott, Courtois and Olise.
   - [x] Every clause kind, squad status and kind of contract the game uses, named as its English contract screen
     names them, with the day a release clause expires and the kind of contract (`+0xC3`) in the profile and the
-    export: see the [contract notes](recon/fm27-contracts.md). The squad status menu still offers 1 to 5.
+    export: see the [contract notes](recon/fm27-contracts.md). The squad status menu offers a goalkeeper his 13 and an
+    outfield player his 12 (#422).
   - [x] Edit the clauses and bonuses: an entry's amount or condition (a condition only for the kinds whose meaning is
     known: goals, assists, international matches, years, a percentage), take an entry out, and add a release clause
     to a contract without one. The editor allocates nothing, so a release clause goes only where the list's capacity

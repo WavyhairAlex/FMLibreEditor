@@ -83,13 +83,14 @@ const SQUAD_STATUSES: Partial<Record<number, string>> = {
   9: "Remplaçant en cas de crise",
   10: "Jeune espoir sur le point de percer",
   11: "Jeune prometteur",
-  13: "Jeune",
+  13: "Jeune joueur",
   14: "Titulaire régulier en équipe B",
   15: "Gardien titulaire",
   16: "Gardien en coupe",
   17: "Gardien en coupe nationale",
+  18: "Gardien en coupe continentale",
   20: "Remplaçant",
-  21: "Remplaçant en cas de crise (gardien)",
+  21: "Remplaçant en cas de crise",
   22: "Pas utile à l'équipe",
 };
 
@@ -321,6 +322,8 @@ const errors: ErrorTexts = {
     `${p.value} n'est pas une valeur valide pour ${quoted(p.field)}\u00a0: ce champ accepte de ${p.min} à ${p.max}.`,
   "edit.notADate": (p) => `${p.value} n'est pas une date valide pour ${quoted(p.field)}.`,
   "edit.notAChoice": (p) => `${p.value} ne fait pas partie des valeurs que ${quoted(p.field)} accepte.`,
+  "edit.goalkeepersOnly": () => "Ce statut est réservé aux gardiens.",
+  "edit.outfieldOnly": () => "Ce statut n'existe pas pour les gardiens.",
   "edit.taken": (p) =>
     `Le numéro de maillot ${p.value} est déjà pris\u00a0: ${p.name ?? `le joueur avec l'UID ${p.uid}`} le porte.`,
   "edit.unsupported": (p) =>

@@ -61,8 +61,8 @@ const entityCount: Record<Entity, (count: number) => string> = {
 const entityNouns: Record<Entity, string> = { player: "players", staff: "staff", club: "clubs" };
 
 /**
- * Squad statuses, by the codes contracts hold them as; named as the game's English contract screen names them. 15, 16,
- * 17, 20 and 21 are goalkeepers' (21 is the game's "Emergency Backup" too).
+ * Squad statuses, by the codes contracts hold them as; named as the game's English contract screen names them. 15 to 18,
+ * 20 and 21 are goalkeepers' (21 is the game's "Emergency Backup" too). In 14 the game has the name of the team.
  */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
   1: "Star player",
@@ -79,8 +79,9 @@ const SQUAD_STATUSES: Partial<Record<number, string>> = {
   15: "First-choice goalkeeper",
   16: "Cup goalkeeper",
   17: "Domestic cup goalkeeper",
+  18: "Continental cup goalkeeper",
   20: "Backup",
-  21: "Emergency backup (goalkeeper)",
+  21: "Emergency backup",
   22: "Surplus to requirements",
 };
 
@@ -151,6 +152,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} is not a valid ${field(p.field)}: it takes ${p.min} to ${p.max}.`,
   "edit.notADate": (p) => `${p.value} is not a date for ${field(p.field)}.`,
   "edit.notAChoice": (p) => `${p.value} is not one of the values ${field(p.field)} takes.`,
+  "edit.goalkeepersOnly": () => "Only a goalkeeper can have this squad status.",
+  "edit.outfieldOnly": () => "A goalkeeper cannot have this squad status.",
   "edit.taken": (p) => `Squad number ${p.value} is taken: ${p.name ?? `the player with UID ${p.uid}`} wears it.`,
   "edit.unsupported": (p) => `${field(p.field)} cannot be changed that way: ${p.reason}.`,
   "edit.noRecord": (p) => `${field(p.field)} cannot be changed here: its record is missing or does not check out.`,

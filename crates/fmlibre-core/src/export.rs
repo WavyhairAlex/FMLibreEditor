@@ -1007,7 +1007,7 @@ fn squad_status_name(code: u8) -> Option<&'static str> {
         4 => "Squad player",
         5 => "Impact sub",
         7 => "Fringe player",
-        9 => "Emergency backup",
+        9 | 21 => "Emergency backup",
         10 => "Breakthrough prospect",
         11 => "Future prospect",
         13 => "Youngster",
@@ -1015,8 +1015,8 @@ fn squad_status_name(code: u8) -> Option<&'static str> {
         15 => "First-choice goalkeeper",
         16 => "Cup goalkeeper",
         17 => "Domestic cup goalkeeper",
+        18 => "Continental cup goalkeeper",
         20 => "Backup",
-        21 => "Emergency backup (goalkeeper)",
         22 => "Surplus to requirements",
         _ => return None,
     })
@@ -1506,11 +1506,13 @@ mod tests {
     }
 
     #[test]
-    fn every_squad_status_and_contract_type_seen_is_named() {
-        for code in [1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 14, 15, 16, 17, 20, 21, 22] {
-            assert!(squad_status_name(code).is_some(), "{code}");
+    fn every_squad_status_offered_and_contract_type_seen_is_named() {
+        for code in crate::edit::OUTFIELD_STATUSES.into_iter().chain(crate::edit::GOALKEEPER_STATUSES) {
+            assert!(squad_status_name(code as u8).is_some(), "{code}");
         }
         assert_eq!(squad_status_name(4), Some("Squad player"));
+        // A goalkeeper's Emergency Backup has a code of its own, and the same name.
+        assert_eq!(squad_status_name(21), squad_status_name(9));
         for code in [0, 1, 2, 3, 4, 8, 10, 11] {
             assert!(contract_type_name(code).is_some(), "{code}");
         }

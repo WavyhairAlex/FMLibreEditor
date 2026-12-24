@@ -1395,6 +1395,8 @@ export interface EditField {
    * named by `squadStatusName`); null for any value of its range.
    */
   choices: number[] | null;
+  /** The ones it takes for a goalkeeper, where his are not the same: `choices` is then an outfield player's. */
+  goalkeeperChoices: number[] | null;
   /** Whether a mass edit may change the field; some are changed one person at a time. */
   mass: boolean;
 }

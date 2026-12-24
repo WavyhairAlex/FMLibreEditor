@@ -3815,7 +3815,10 @@ impl Connection {
                     if !field.takes(value.value) {
                         return Err(EditError::UnknownField { entity: template.entity, key: field.key.clone() });
                     }
-                    self.session.read_field(&target, &field)
+                    let old = self.session.read_field(&target, &field)?;
+                    // A goalkeeper's squad status is not for an outfield player, nor the other way round.
+                    self.session.check_choice(&target, &field, value.value)?;
+                    Ok(old)
                 });
                 match read {
                     Ok(old) => {

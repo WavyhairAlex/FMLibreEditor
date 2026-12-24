@@ -42,8 +42,9 @@ pub(crate) fn known_value(value: Option<i32>) -> Option<i32> {
 /// What a contract's squad status says about a player's place at his club. The codes, as the game's English contract
 /// screen names them (Steam build 26340721): 1 Star Player, 2 Important Player, 3 Regular Starter, 4 Squad Player,
 /// 5 Impact Sub, 7 Fringe Player, 9 Emergency Backup, 10 Breakthrough Prospect, 11 Future Prospect, 13 Youngster,
-/// 14 B Team Regular, 15 First-Choice Goalkeeper, 16 Cup Goalkeeper, 17 Domestic Cup Goalkeeper, 20 Backup,
-/// 21 Emergency Backup (goalkeepers), 22 Surplus to Requirements. 6, 8, 12, 18 and 19 were not seen in use.
+/// 14 B Team Regular, 15 First-Choice Goalkeeper, 16 Cup Goalkeeper, 17 Domestic Cup Goalkeeper, 18 Continental Cup
+/// Goalkeeper, 20 Backup, 21 Emergency Backup (goalkeepers), 22 Surplus to Requirements. 6, 8, 12 and 19 were not seen
+/// in use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Standing {
     /// A star, an important player or the first-choice goalkeeper: his club counts on him.
@@ -64,7 +65,7 @@ impl Standing {
         Some(match code {
             1 | 2 | 15 => Self::Key,
             3 => Self::Regular,
-            4 | 5 | 7 | 9 | 14 | 16 | 17 | 20 | 21 => Self::Fringe,
+            4 | 5 | 7 | 9 | 14 | 16 | 17 | 18 | 20 | 21 => Self::Fringe,
             10 | 11 | 13 => Self::Prospect,
             22 => Self::Surplus,
             _ => return None,
@@ -2142,7 +2143,7 @@ mod tests {
         for (codes, standing) in [
             (&[1, 2, 15][..], Standing::Key),
             (&[3], Standing::Regular),
-            (&[4, 5, 7, 9, 14, 16, 17, 20, 21], Standing::Fringe),
+            (&[4, 5, 7, 9, 14, 16, 17, 18, 20, 21], Standing::Fringe),
             (&[10, 11, 13], Standing::Prospect),
             (&[22], Standing::Surplus),
         ] {
@@ -2151,7 +2152,7 @@ mod tests {
             }
         }
         // Not seen in use.
-        for code in [0, 6, 8, 12, 18, 19, 255] {
+        for code in [0, 6, 8, 12, 19, 255] {
             assert_eq!(Standing::of(code), None, "{code}");
         }
     }

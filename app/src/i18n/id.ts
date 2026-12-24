@@ -35,12 +35,13 @@ const nouns: Record<Entity, string> = { player: "pemain", staff: "staf", club: "
 /** "237 pemain", "1 staf", "12 klub". */
 const entityCount = (entity: Entity, count: number) => `${format(count)} ${nouns[entity]}`;
 
+/** Squad statuses, by the codes contracts hold them as (see `en.ts`); named as the game's Indonesian text names them. */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
   1: "Pemain bintang",
-  2: "Pemain penting",
-  3: "Pemain reguler",
+  2: "Pemain yang penting",
+  3: "Starter reguler",
   4: "Pemain skuad",
-  5: "Pemain cadangan utama",
+  5: "Pemain pengganti berdampak",
   7: "Pemain pelapis",
   9: "Cadangan darurat",
   10: "Prospek terobosan",
@@ -50,8 +51,9 @@ const SQUAD_STATUSES: Partial<Record<number, string>> = {
   15: "Kiper utama",
   16: "Kiper piala",
   17: "Kiper piala domestik",
+  18: "Kiper piala kontinental",
   20: "Cadangan",
-  21: "Cadangan darurat (kiper)",
+  21: "Cadangan darurat",
   22: "Tidak lagi dibutuhkan",
 };
 
@@ -142,6 +144,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} bukan nilai ${field(p.field)} yang valid: harus dari ${p.min} sampai ${p.max}.`,
   "edit.notADate": (p) => `${p.value} bukan tanggal yang valid untuk ${field(p.field)}.`,
   "edit.notAChoice": (p) => `${p.value} bukan salah satu nilai yang bisa dipakai ${field(p.field)}.`,
+  "edit.goalkeepersOnly": () => "Status skuad ini hanya untuk kiper.",
+  "edit.outfieldOnly": () => "Status skuad ini bukan untuk kiper.",
   "edit.taken": (p) => `Nomor punggung ${p.value} sudah dipakai oleh ${p.name ?? `pemain dengan UID ${p.uid}`}.`,
   "edit.unsupported": (p) => `${field(p.field)} tidak bisa diubah dengan cara itu: ${UNSUPPORTED[p.reason] ?? p.reason}.`,
   "edit.moved": (p) => `${recordNoun(p.entity)} ini sudah berpindah tempat di memori game; ${reload}.`,

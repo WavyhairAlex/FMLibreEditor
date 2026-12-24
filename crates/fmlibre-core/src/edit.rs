@@ -16,7 +16,7 @@ use crate::date::FmDate;
 use crate::details::{PERSONALITY, POSITIONS};
 use crate::health::Lock;
 use crate::mass::MOST_YEARS;
-use crate::players::PlayerSummary;
+use crate::players::{PLAYABLE_RATING, PlayerSummary};
 use crate::profile::{Layout, StadiumLayout};
 use crate::session::Session;
 use crate::staff::StaffSummary;
@@ -206,6 +206,8 @@ pub struct Field {
     /// The values the field takes, in the order to offer them, when it holds a code from a
     /// list (a squad status) rather than any value of its range.
     pub choices: Option<Vec<i64>>,
+    /// The ones it takes for a goalkeeper, where his are not the same: `choices` is then an outfield player's.
+    pub goalkeeper_choices: Option<Vec<i64>>,
     /// Whether a mass edit may change the field; some only make sense one person at a time.
     pub mass: bool,
     /// For a flag, which bit of its byte it is.
@@ -240,6 +242,7 @@ impl Field {
             max: *range.end(),
             blank: None,
             choices: None,
+            goalkeeper_choices: None,
             mass: true,
             bit: 0,
             place: Place::Object,
@@ -277,6 +280,12 @@ impl Field {
         self
     }
 
+    /// Restricts the field to the codes in `choices` for a goalkeeper, whose are not an outfield player's.
+    fn goalkeeper_choices(mut self, choices: &[i64]) -> Self {
+        self.goalkeeper_choices = Some(choices.to_vec());
+        self
+    }
+
     /// Keeps the field out of mass edits.
     fn single(mut self) -> Self {
         self.mass = false;
@@ -290,10 +299,13 @@ impl Field {
     }
 
     /// Whether the editor writes `value` to this field: one of its range (and of its choices,
-    /// when it has them), or its blank.
+    /// when it has them), or its blank. A goalkeeper's choices count too: whether one is for the
+    /// player at hand is up to [`Session::check_choice`].
     pub fn takes(&self, value: i64) -> bool {
+        let offers = |choices: &Option<Vec<i64>>| choices.as_ref().is_some_and(|c| c.contains(&value));
         self.blank == Some(value)
-            || ((self.min..=self.max).contains(&value) && self.choices.as_ref().is_none_or(|c| c.contains(&value)))
+            || ((self.min..=self.max).contains(&value)
+                && (self.choices.is_none() || offers(&self.choices) || offers(&self.goalkeeper_choices)))
     }
 
     /// The value of the field in its bytes: for a flag, its bit.
@@ -437,9 +449,15 @@ fn contract_fields(layout: &Layout, entity: Entity) -> [Field; 2] {
     ]
 }
 
-/// The squad statuses the editor offers, by the codes contracts hold them as (see the names in the app's
-/// dictionaries). The game uses more codes than these, e.g. for goalkeepers and youngsters.
-pub const SQUAD_STATUSES: [i64; 5] = [1, 2, 3, 4, 5];
+/// The squad statuses the editor offers for an outfield player, by the codes contracts hold them as (see the names in
+/// the app's dictionaries): those of the game's own menu, in its order, from Star Player to Surplus to Requirements.
+/// The game leaves out the ones his age or club does not suit; the editor offers them all. None is a goalkeeper's own
+/// (see docs/recon/fm27-contracts.md).
+pub(crate) const OUTFIELD_STATUSES: [i64; 12] = [1, 2, 3, 4, 5, 7, 10, 11, 13, 9, 14, 22];
+
+/// The ones for a goalkeeper, who has six of his own, First-Choice Goalkeeper to Emergency Backup, in place of an
+/// outfield player's five from Regular Starter to Emergency Backup.
+pub(crate) const GOALKEEPER_STATUSES: [i64; 13] = [1, 2, 15, 16, 17, 18, 20, 10, 11, 13, 21, 14, 22];
 
 /// A squad number from 1 to 99 (255: none), the squad status, and whether the player is on
 /// the transfer list and on the loan list: one player at a time.
@@ -450,7 +468,10 @@ fn player_contract_fields(layout: &Layout) -> [Field; 4] {
     };
     [
         field("contract.squad_number", c.squad_number, 1..=99).plausible(1..=255).blank(NO_SQUAD_NUMBER),
-        field("contract.squad_status", c.squad_status, 1..=40).plausible(0..=40).choices(&SQUAD_STATUSES),
+        field("contract.squad_status", c.squad_status, 1..=40)
+            .plausible(0..=40)
+            .choices(&OUTFIELD_STATUSES)
+            .goalkeeper_choices(&GOALKEEPER_STATUSES),
         Field::flag(Entity::Player, "contract.transfer_listed", c.listing, 0).single().in_record(Place::Contract),
         Field::flag(Entity::Player, "contract.loan_listed", c.listing, 1).single().in_record(Place::Contract),
     ]
@@ -833,6 +854,14 @@ pub enum EditError {
         field: String,
         value: i64,
     },
+    /// The value is one of the field's choices, but not for a player like him: a goalkeeper's squad status for an
+    /// outfield player, or the other way round.
+    OtherKind {
+        field: String,
+        value: i64,
+        /// Whether he is a goalkeeper.
+        goalkeeper: bool,
+    },
     /// Another player of the team already has this squad number.
     Taken {
         field: String,
@@ -893,6 +922,10 @@ impl fmt::Display for EditError {
             }
             EditError::NotADate { field, value } => write!(f, "{value} is not a date for {field}"),
             EditError::NotAChoice { field, value } => write!(f, "{value} is not one of the values {field} takes"),
+            EditError::OtherKind { field, value, goalkeeper } => {
+                let whose = if *goalkeeper { "outfield players" } else { "goalkeepers" };
+                write!(f, "only {whose} can have {field} {value}")
+            }
             EditError::Taken { field, value, holder } => {
                 write!(f, "{field} {value} is taken: the player with UID {holder} in the same team has it")
             }
@@ -928,6 +961,8 @@ impl Coded for EditError {
             EditError::OutOfRange { .. } => "edit.outOfRange",
             EditError::NotADate { .. } => "edit.notADate",
             EditError::NotAChoice { .. } => "edit.notAChoice",
+            EditError::OtherKind { goalkeeper: true, .. } => "edit.outfieldOnly",
+            EditError::OtherKind { goalkeeper: false, .. } => "edit.goalkeepersOnly",
             EditError::Taken { .. } => "edit.taken",
             EditError::Unsupported { .. } => "edit.unsupported",
             EditError::Moved { .. } => "edit.moved",
@@ -951,6 +986,7 @@ impl Coded for EditError {
             }
             EditError::NotADate { field: key, value }
             | EditError::NotAChoice { field: key, value }
+            | EditError::OtherKind { field: key, value, .. }
             | EditError::Implausible { field: key, value } => vec![field(key), number("value", value)],
             EditError::Taken { field: key, value, holder } => {
                 vec![field(key), number("value", value), ("uid", holder.to_string())]
@@ -1217,6 +1253,10 @@ impl Session {
                 return Err(EditError::OutOfRange { field: field.key.clone(), value, min, max });
             }
         }
+        // A status put back was the game's own, whoever has it.
+        if !restoring {
+            self.check_choice(target, field, value)?;
+        }
         // Two players of a team on the pitch with one number would confuse the game; the players it has lent out
         // keep theirs, so they do not count. A number being put back counts too: the undo of a change from 7 to 10
         // would put 7 back beside a team-mate who has been given it since.
@@ -1253,6 +1293,21 @@ impl Session {
             }
         }
         Ok(change)
+    }
+
+    /// Refuses `value`, one of the choices of `field`, when it is not one for `target`: a squad status only goalkeepers
+    /// have for an outfield player, or an outfield player's for a goalkeeper. Who he is, his rating in goal says now.
+    pub fn check_choice(&self, target: &Target, field: &Field, value: i64) -> Result<(), EditError> {
+        let (Some(outfield), Some(keepers)) = (&field.choices, &field.goalkeeper_choices) else {
+            return Ok(());
+        };
+        let p = &self.layout.player;
+        let in_goal = self.process.read_bytes(target.address + p.at(p.positions, target.shift), 1)?[0];
+        let goalkeeper = in_goal >= PLAYABLE_RATING;
+        if (if goalkeeper { keepers } else { outfield }).contains(&value) {
+            return Ok(());
+        }
+        Err(EditError::OtherKind { field: field.key.clone(), value, goalkeeper })
     }
 
     /// Whether the objects at `a` and `b` are of one class: their first word, the class's table, is the same.
@@ -1587,8 +1642,10 @@ mod tests {
         let number = field("contract.squad_number");
         assert!(number.takes(1) && number.takes(99) && number.takes(255));
         assert!(!number.takes(0) && !number.takes(100));
+        // Every squad status of an outfield player or a goalkeeper, and none of the codes no contract holds.
         let status = field("contract.squad_status");
-        assert!(status.takes(1) && !status.takes(6) && !status.takes(0));
+        assert!((1..=5).chain([7, 9, 10, 11]).chain(13..=18).chain(20..=22).all(|code| status.takes(code)));
+        assert!([0, 6, 8, 12, 19, 23, 40].iter().all(|&code| !status.takes(code)));
         let price = field("asking_price");
         assert!(price.takes(-1) && price.takes(0) && price.takes(25_000_000) && !price.takes(-2));
         let born = field("date_of_birth");
@@ -1677,6 +1734,50 @@ mod tests {
         undo(1, 255, 3).expect("none is never taken");
         undo(0, 255, 5).expect("none is never taken");
         assert_eq!((wears(0), wears(1), wears(2)), (255, 255, 5));
+        std::hint::black_box(&memory);
+    }
+
+    /// Whom a squad status is for, read from the player's rating in goal in memory of the test's own, for one whose
+    /// person block is where it is and one whose is shifted. Only where a process can open itself (Windows).
+    #[cfg(windows)]
+    #[test]
+    fn a_squad_status_is_for_a_goalkeeper_or_for_an_outfield_player() {
+        use crate::session::Blocks;
+
+        // A player and his contract.
+        let memory = Blocks::new(2);
+        let (player, contract) = (memory.at(0), memory.at(1));
+        let layout = crate::layout_for(27).expect("FM27 layout");
+        let process =
+            fmlibre_mem::Process::open_read_write(std::process::id()).expect("the test opens its own process");
+        let session = Session::over(process, layout.clone());
+        session.lay_out_player(player, contract, 11, 0, 9);
+        let target = Target { entity: Entity::Player, uid: 11, address: player, shift: 0 };
+        let status = session.field(Entity::Player, "contract.squad_status").expect("his squad status");
+        let rated = |rating: u8| session.put(player + layout.player.positions, &[rating]);
+        let refused = |code: i64| session.check_choice(&target, &status, code).err().map(|err| err.code());
+
+        // A goalkeeper: from the rating that makes a position his.
+        rated(PLAYABLE_RATING);
+        assert!(GOALKEEPER_STATUSES.iter().all(|&code| refused(code).is_none()));
+        for code in [3, 4, 5, 7, 9] {
+            assert_eq!(refused(code), Some("edit.outfieldOnly"), "{code}");
+        }
+        // One point less, and he is an outfield player who can stand in.
+        rated(PLAYABLE_RATING - 1);
+        assert!(OUTFIELD_STATUSES.iter().all(|&code| refused(code).is_none()));
+        for code in [15, 16, 17, 18, 20, 21] {
+            assert_eq!(refused(code), Some("edit.goalkeepersOnly"), "{code}");
+        }
+        // Any other field takes what it takes, whoever he is.
+        let number = session.field(Entity::Player, "contract.squad_number").expect("his squad number");
+        assert!(session.check_choice(&target, &number, 15).is_ok());
+
+        // What the game held goes back whoever he is now: he was a goalkeeper, and Backup, before.
+        session.put(contract + layout.contract.squad_status, &[3]);
+        let change = Change { entity: Entity::Player, uid: 11, field: status.key.clone(), old: 20, new: 3 };
+        session.revert(&target, &change).expect("an undo puts back what was there");
+        assert_eq!(session.read_field(&target, &status).expect("his squad status"), 20);
         std::hint::black_box(&memory);
     }
 

@@ -55,8 +55,8 @@ const entityCount: Record<Entity, (count: number) => string> = {
 const entityNouns: Record<Entity, string> = { player: "jogadores", staff: "funcionários", club: "clubes" };
 
 /**
- * Squad statuses, by the codes contracts hold them as; named as the game's contract screen names them. 15, 16,
- * 17, 20 and 21 are goalkeepers' (21 is the game's "Emergency Backup" too).
+ * Squad statuses, by the codes contracts hold them as; named after the game's contract screen, which has no Brazilian
+ * Portuguese. 15 to 18, 20 and 21 are goalkeepers' (21 is the game's "Emergency Backup" too).
  */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
   1: "Craque do time",
@@ -73,8 +73,9 @@ const SQUAD_STATUSES: Partial<Record<number, string>> = {
   15: "Goleiro titular",
   16: "Goleiro das copas",
   17: "Goleiro da copa nacional",
+  18: "Goleiro da copa continental",
   20: "Reserva",
-  21: "Reserva de emergência (goleiro)",
+  21: "Reserva de emergência",
   22: "Fora dos planos",
 };
 
@@ -145,6 +146,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} não é um valor válido para ${field(p.field)}: aceita de ${p.min} a ${p.max}.`,
   "edit.notADate": (p) => `${p.value} não é uma data válida para ${field(p.field)}.`,
   "edit.notAChoice": (p) => `${p.value} não é um dos valores que ${field(p.field)} aceita.`,
+  "edit.goalkeepersOnly": () => "Este status é só para goleiros.",
+  "edit.outfieldOnly": () => "Este status não é para goleiros.",
   "edit.taken": (p) => `O número ${p.value} já está em uso: ${p.name ?? `o jogador com UID ${p.uid}`} usa essa camisa.`,
   "edit.unsupported": (p) => `${field(p.field)} não pode ser alterado dessa forma: ${p.reason}.`,
   "edit.noRecord": (p) => `${field(p.field)} não pode ser alterado aqui: o registro está ausente ou não confere.`,

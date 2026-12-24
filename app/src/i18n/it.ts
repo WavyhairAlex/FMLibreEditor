@@ -73,9 +73,10 @@ const SQUAD_STATUSES: Partial<Record<number, string>> = {
   14: "Titolare della squadra B",
   15: "Portiere titolare",
   16: "Portiere di coppa",
-  17: "Portiere per le coppe nazionali",
+  17: "Portiere coppe nazionali",
+  18: "Portiere coppe continentali",
   20: "Riserva",
-  21: "Riserva d'emergenza (portiere)",
+  21: "Riserva d'emergenza",
   22: "In esubero",
 };
 
@@ -296,6 +297,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} non è un valore valido per ${field(p.field)}: accetta da ${p.min} a ${p.max}.`,
   "edit.notADate": (p) => `${p.value} non è una data valida per ${field(p.field)}.`,
   "edit.notAChoice": (p) => `${p.value} non è uno dei valori che ${field(p.field)} accetta.`,
+  "edit.goalkeepersOnly": () => "Questo stato è solo per i portieri.",
+  "edit.outfieldOnly": () => "Questo stato non è per i portieri.",
   "edit.taken": (p) =>
     `Il numero di maglia ${p.value} è già occupato: lo indossa ${p.name ?? `il giocatore con UID ${p.uid}`}.`,
   "edit.unsupported": (p) => `${field(p.field)} non si può cambiare così: ${UNSUPPORTED[p.reason] ?? p.reason}.`,

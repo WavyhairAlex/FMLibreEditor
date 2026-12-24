@@ -69,21 +69,22 @@ const entityCount = (entity: Entity, count: number) =>
 /** Squad statuses, by the codes contracts hold them as (see `en.ts`); named as the game's Korean text names them. */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
   1: "인기 선수",
-  2: "주요 선수",
+  2: "중요 선수",
   3: "주전 선수",
   4: "선수단 선수",
-  5: "임팩트 서브",
+  5: "뛰어난 후보",
   7: "비주전 선수",
   9: "비상 후보",
   10: "눈부신 유망주",
-  11: "차세대 유망주",
+  11: "미래의 유망주",
   13: "어린 선수",
   14: "B팀 주전",
   15: "주전 골키퍼",
   16: "컵 대회용 골키퍼",
-  17: "국내 컵 골키퍼",
+  17: "국내 컵 대회용 골키퍼",
+  18: "대륙 컵 대회용 골키퍼",
   20: "후보",
-  21: "비상 후보(골키퍼)",
+  21: "비상 후보",
   22: "잉여 자원",
 };
 
@@ -290,6 +291,8 @@ const errors: ErrorTexts = {
     `${p.value}: ${field(p.field)}에 쓸 수 없는 값입니다. ${p.min}에서 ${p.max}까지 입력할 수 있습니다.`,
   "edit.notADate": (p) => `${p.value}: ${field(p.field)}에 쓸 수 있는 날짜가 아닙니다.`,
   "edit.notAChoice": (p) => `${p.value}: ${field(p.field)}에서 선택할 수 있는 값이 아닙니다.`,
+  "edit.goalkeepersOnly": () => "골키퍼만 가질 수 있는 팀 내 위상입니다.",
+  "edit.outfieldOnly": () => "골키퍼는 가질 수 없는 팀 내 위상입니다.",
   "edit.taken": (p) =>
     `등번호 ${p.value}번은 이미 사용 중입니다: ${p.name ?? `UID ${p.uid} 선수`}의 번호입니다.`,
   "edit.unsupported": (p) => `${field(p.field)}: 이 방식으로는 변경할 수 없습니다. ${UNSUPPORTED[p.reason] ?? p.reason}.`,

@@ -1,7 +1,7 @@
 // What the inputs of an edit session hold and what Apply would write. No React here: the components only draw it.
 
 import { dateFromNumber, editFor, isoFromNumber, numberFromIso, shownRange, shownValue } from "./editing";
-import { formatAmount, formatDate, formatNumber, formatPercent } from "./format";
+import { describeError, formatAmount, formatDate, formatNumber, formatPercent } from "./format";
 import { choiceLabel, editText, profileText } from "./labels";
 import type { EditField, FieldEdit, FieldValues } from "./types";
 
@@ -71,6 +71,11 @@ export function valueText(field: EditField | undefined, shown: number): string {
   }
 }
 
+/** `field` for a player who is a `goalkeeper`, or is not: with the choices it has for him. */
+export function fieldFor(field: EditField, goalkeeper: boolean): EditField {
+  return goalkeeper && field.goalkeeperChoices !== null ? { ...field, choices: field.goalkeeperChoices } : field;
+}
+
 /**
  * Whether `text` in the input of `field` is a change to write, no change, or unusable: empty (unless the field has a
  * blank, which an empty input stands for), not a whole number (a date: not a whole, real date), or outside what the
@@ -124,8 +129,13 @@ export interface InputState {
   message: string | null;
 }
 
-/** What to tell about an input that cannot be applied, by what it takes; nothing for a flag or a choice. */
-function invalidMessage(field: EditField, range: { min: number; max: number }): string | null {
+/** What to tell about the input of `field`, which holds `text` and cannot be applied: what it takes. */
+function invalidMessage(field: EditField, range: { min: number; max: number }, text: string): string | null {
+  if (field.goalkeeperChoices !== null) {
+    // Picked before his rating in goal was typed over: the same words as when the game's side refuses it.
+    const keepers = field.goalkeeperChoices.includes(Number(text));
+    return describeError({ code: keepers ? "edit.goalkeepersOnly" : "edit.outfieldOnly", params: {}, message: "" });
+  }
   if (field.kind === "flag" || field.choices !== null) {
     // A checkbox and a select only hold what they offer, so no value of theirs needs correcting.
     return null;
@@ -164,7 +174,7 @@ export function inputState(
     was,
     stored,
     next: verdict.status === "changed" ? verdict.edit.value : verdict.status === "same" ? stored : null,
-    message: verdict.status === "invalid" ? invalidMessage(field, range) : (refusal ?? null),
+    message: verdict.status === "invalid" ? invalidMessage(field, range, text ?? "") : (refusal ?? null),
   };
 }
 
