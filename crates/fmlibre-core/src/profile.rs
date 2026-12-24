@@ -2015,10 +2015,16 @@ mod tests {
             |l: &Layout| l.game.as_ref().map(|game| (game.class.clone(), game.loads)).expect("the game's object");
         assert_eq!(game(&windows), ("game_plugin::GAME_UI".to_owned(), 0x100));
         assert_eq!(game(&mac), game(&windows));
-        // The save system has been read on Windows only: on the Mac the save's file is told by its path alone.
-        let save_system = windows.save_system.as_ref().expect("the save system");
-        assert_eq!((save_system.class.as_str(), save_system.folder, save_system.name), ("SAVE_SYSTEM", 0x18, 0x28));
-        assert!(mac.save_system.is_none());
+        // The save system, with the folder and the name at the same places; the folder is of a class of each system's.
+        let save_system = |l: &Layout| {
+            let s = l.save_system.as_ref().expect("the save system");
+            (s.class.clone(), s.folder, s.name)
+        };
+        assert_eq!(save_system(&windows), ("SAVE_SYSTEM".to_owned(), 0x18, 0x28));
+        assert_eq!(save_system(&mac), save_system(&windows));
+        let folder_class = |l: &Layout| l.save_system.as_ref().map(|s| s.folder_class.clone());
+        assert_eq!(folder_class(&windows).as_deref(), Some("sicore::PATH_ITEM_WINDOWS"));
+        assert_eq!(folder_class(&mac).as_deref(), Some("sicore::PATH_ITEM_DARWIN"));
         // The game's own allocator, with the same size classes on both systems; the Mac's go on to 4,096 bytes, read
         // from the allocator itself.
         assert!(mac.heap.block_sizes.starts_with(&windows.heap.block_sizes));

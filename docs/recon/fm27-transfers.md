@@ -254,7 +254,9 @@ the same place. In a career just started it is not (#428): the game's next offer
 on the day the game found that one, let go of the move due and made no move. Of 15 transfers arranged on the first day
 of a new Chelsea career, Kylian Mbappé's from Real Madrid to Manchester City for £200M among them, none was made.
 Numbered by their place, the same 15 were all made in another new career, Mbappé's from the app's dialog, while a 16th
-numbered the old way was not; two loans arranged a week later were made too.
+numbered the old way was not; two loans arranged a week later were made too. On the Mac it is the same (Steam 27314995,
+Apple silicon, a new Chelsea career): nine numbered by their place were made on the day, two numbered the old way were
+not, and those two were made once arranged again, as were two loans.
 
 **A deal the game missed** that way stays agreed (19) with its entry waiting (2), but with no move due. The game says
 the player "has already accepted a contract offer" and lets no club sign him. It called four of the 15 off itself two

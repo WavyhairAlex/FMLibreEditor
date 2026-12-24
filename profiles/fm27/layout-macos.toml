@@ -37,8 +37,9 @@ person_block_shifts = [0x0, 0xF8]
 # for all 6,964 players of women's clubs, for none of the 26,476 of men's clubs, and for 1,325 of
 # the 4,528 free agents (Sophia Wilson, Emma Sears, Cristiane).
 gender = 0x3A1
-# u8 of flags, the byte before the gender's: 0x08 is set for a player the game made (see layout.toml). On the Arsenal
-# save (13 July 2027, 40,379 players) it was set for 7,204, exactly those with a UID from 2,002,069,481 up.
+# u8 of flags, the byte before the gender's: 0x04 is his work permit in the United Kingdom, as on Windows, and 0x08 is
+# set for a player the game made (see layout.toml). On the Arsenal save (13 July 2027, 40,379 players) the second was set
+# for 7,204, exactly those with a UID from 2,002,069,481 up.
 made_by_game = 0x3A0
 # Pointer to the city he was born in (see [city]): Regensburg, Germany, for Yıldız. On the Arsenal save every player
 # but two has one, 8,007 cities in all.
@@ -349,6 +350,15 @@ player_person = 0x390     # in the identity block, 8 bytes in, as on Windows
 [game]
 class = "game_plugin::GAME_UI"
 loads = 0x100
+
+# The game's one object of the class SAVE_SYSTEM, laid out as on Windows but for the class of the folder, and pointed at
+# by one static of the plugin, 0x60 after the first of the game's own object (docs/recon/fm27-save-file.md). It holds the
+# name of the loaded save. Read on Steam build 27314995, Apple silicon.
+[save_system]
+class = "SAVE_SYSTEM"
+folder = 0x18
+folder_class = "sicore::PATH_ITEM_DARWIN"
+name = 0x28
 
 # What a human manager has picked for his club. The match engine keeps it, for each tactic, as prepared tactics: 26
 # slots of the game's person ids (a player's `player_person`), the starting eleven in the order of the formation's
