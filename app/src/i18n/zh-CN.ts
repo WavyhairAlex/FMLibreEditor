@@ -3206,10 +3206,12 @@ export const zhCN: Strings = {
     captainShort: "C",
     viceCaptainShort: "VC",
     /** The menu button at the end of a row: its name for assistive technology (`name` is the player's), hover text. */
-    menuLabel: (name: string) => `${name} 的队长设置`,
-    menuTitle: "队长设置",
+    menuLabel: (name: string) => `${name} 的操作`,
+    menuTitle: "操作",
     makeCaptain: "设为队长",
     makeViceCaptain: "设为副队长",
+    removeUnhappiness: "移除不满",
+    unhappinessRemoved: (name: string) => `已移除 ${name} 的不满`,
     /** Who holds a role now: said after a change, and in the Changes view under a captaincy that moved the other. */
     nowCaptain: (name: string) => `${name} 已设为队长`,
     nowViceCaptain: (name: string) => `${name} 已设为副队长`,
@@ -3234,8 +3236,8 @@ export const zhCN: Strings = {
       morale: "士气",
       cohesion: "凝聚力",
       tactics: "战术",
-      /** The last column has no heading but this one, for assistive technology: it holds the captaincy menus. */
-      actions: "队长设置",
+      /** The last column has no heading but this one, for assistive technology: it holds the menus of the rows. */
+      actions: "操作",
     } satisfies Record<SquadSort | "actions", string>,
     /** Hover text of a column header that sorts the table; `by` is a name from `sortNames`. */
     sortBy: (by: string) => `按${by}排序`,

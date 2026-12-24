@@ -2912,10 +2912,12 @@ export const tr: Strings = {
     // Captains
     captainShort: "K",
     viceCaptainShort: "YK",
-    menuLabel: (name) => `Kaptanlık: ${name}`,
-    menuTitle: "Kaptanlık",
+    menuLabel: (name) => `İşlemler: ${name}`,
+    menuTitle: "İşlemler",
     makeCaptain: "Kaptan yap",
     makeViceCaptain: "Yardımcı kaptan yap",
+    removeUnhappiness: "Mutsuzluğu kaldır",
+    unhappinessRemoved: (name) => `${name}: mutsuzluk kaldırıldı`,
     nowCaptain: (name) => `${name} artık kaptan`,
     nowViceCaptain: (name) => `${name} artık yardımcı kaptan`,
     noCaptain: "Artık kaptan yok",
@@ -2936,7 +2938,7 @@ export const tr: Strings = {
       morale: "Moral",
       cohesion: "Uyum",
       tactics: "Taktik",
-      actions: "Kaptanlık",
+      actions: "İşlemler",
     } satisfies Record<SquadSort | "actions", string>,
     sortBy: (by) => `Sırala: ${by}`,
     // Said as "Sırala: …", so they stand as plain nouns.

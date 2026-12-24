@@ -2867,10 +2867,12 @@ export const ko: Strings = {
     // Captains
     captainShort: "C",
     viceCaptainShort: "VC",
-    menuLabel: (name) => `${name}의 주장직`,
-    menuTitle: "주장직",
+    menuLabel: (name) => `${name} 작업`,
+    menuTitle: "작업",
     makeCaptain: "주장으로 지정",
     makeViceCaptain: "부주장으로 지정",
+    removeUnhappiness: "불만 제거",
+    unhappinessRemoved: (name) => `${name}의 불만을 제거했습니다`,
     nowCaptain: (name) => `이제 ${name}이(가) 주장입니다`,
     nowViceCaptain: (name) => `이제 ${name}이(가) 부주장입니다`,
     noCaptain: "이제 주장이 없습니다",
@@ -2891,7 +2893,7 @@ export const ko: Strings = {
       morale: "사기",
       cohesion: "결속력",
       tactics: "전술",
-      actions: "주장직",
+      actions: "작업",
     },
     sortBy: (by) => `${by} 기준으로 정렬`,
     sortNames: {

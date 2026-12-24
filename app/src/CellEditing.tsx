@@ -1,8 +1,9 @@
-// Editing a value in its cell, in the Players and Staff lists: a double click on a cell of a column that shows a field
-// of the editor's field table (or F2 on a focused row) turns it into the input that field has in a profile. A value
-// kept is not written: it waits in its cell, marked as a profile marks a changed input, and the bar over the table
-// counts what waits. Apply there writes it player by player through `apply_edits`, with the checks a profile's edits
-// go through, and logs each change as one that can be undone.
+// Editing a value in its cell, in the Players and Staff lists and in a club's squad: a double click on a cell of a
+// column that shows a field of the editor's field table (one click in a squad, whose rows open nothing), or F2 on a
+// focused row, turns it into the input that field has in a profile. A value kept is not written: it waits in its cell,
+// marked as a profile marks a changed input, and the bar by the table counts what waits. Apply there writes it player by
+// player through `apply_edits`, with the checks a profile's edits go through, and logs each change as one that can be
+// undone.
 
 import {
   cloneElement,
@@ -20,7 +21,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import type { ListColumn } from "./columns";
 import { EditInput, ReportText } from "./EditControls";
 import { inputState, judge, summarize, valueText, type Pending, type Typed } from "./editDraft";
 import { applyEdits, isStoredFiner, readValues, shownValue } from "./editing";
@@ -29,7 +29,15 @@ import { describeError } from "./format";
 import { focusControl } from "./inputFocus";
 import { changesText, editText, fieldLabel, listRowsText, valueChange } from "./labels";
 import type { EditField, FieldValues } from "./types";
-import { EditorContext, guardList, SessionContext, type EditSession, type Report } from "./useProfileEditing";
+import {
+  EditorContext,
+  guardList,
+  ProfileSlotContext,
+  SessionContext,
+  type EditSession,
+  type LeaveGuard,
+  type Report,
+} from "./useProfileEditing";
 
 /** The values waiting for one person: the game's when the first of his cells was opened, and the text kept. */
 interface Waiting {
@@ -59,12 +67,21 @@ export interface WaitingChange extends Pending {
 const NO_FIELDS: readonly EditField[] = [];
 const NO_WAITING: ReadonlyMap<number, Waiting> = new Map();
 
+/** What the editing needs of a column of the table (see `ListColumn`). */
+export interface CellColumn {
+  id: string;
+  /** The key of the field of the editor's field table it shows; none for a column whose cells are not edited. */
+  field?: string;
+  /** How its cells show a value, where that is not how the bar writes it out (see `valueText`). */
+  written?: (shown: number) => ReactNode;
+}
+
 /** What a list gives the editing in its cells. */
 interface CellSetup<Row> {
   /** Whose values the list shows; null for a list whose cells are not edited. */
   entity: "player" | "staff" | null;
   /** The columns shown, in order. */
-  shown: readonly ListColumn<Row>[] | undefined;
+  shown: readonly CellColumn[] | undefined;
   /** A row's name, for the list of changes and the report. */
   name: (row: Row) => string;
   /** Whether the list is on show: only then is the field table read, and is the app asked before values are lost. */
@@ -75,23 +92,33 @@ interface CellSetup<Row> {
   table: RefObject<HTMLTableElement | null>;
   /** Moves the focus back to the row at this place, once an input is closed with a key. */
   focusRow: (index: number) => void;
+  /** Takes away what the list has over it, such as a dialog, so that the bar's question can be answered. */
+  reveal?: () => void;
+  /**
+   * Tells what the list is a part of that values wait in its cells, and how to ask about them before it takes the list
+   * away, until the cleanup is run. The same function on every draw. The tab of a profile the list is in is told
+   * without it (see `ProfileSlot`).
+   */
+  hold?: (guard: LeaveGuard) => () => void;
 }
 
 export interface CellEditing<Row> {
   /** Whether the cells of `column` can turn into inputs: it shows a field of the field table that has an input. */
-  editable: (column: ListColumn<Row>) => boolean;
+  editable: (column: CellColumn) => boolean;
   /**
    * Opens the input of `column`'s cell in `row`, at `index` in the list; without a column, the first of the row that
    * can be edited. While the game cannot be written to, the bar says why instead.
    */
-  begin: (row: Row, index: number, column?: ListColumn<Row>) => void;
+  begin: (row: Row, index: number, column?: CellColumn) => void;
   /** The cell of `column` in `row`: the input while it is open, the value waiting while one does, else `cell`. */
-  draw: (row: Row, column: ListColumn<Row>, cell: ReactNode) => ReactNode;
+  draw: (row: Row, column: CellColumn, cell: ReactNode) => ReactNode;
   /** What waits, person by person, each in the order of the field table. */
   changes: WaitingChange[];
   reviewing: boolean;
   /** Whether the bar asks before the values waiting are thrown away. */
   confirming: boolean;
+  /** The question it asks then; another one, when something else would lose them, though the first is still up. */
+  question: object | null;
   applying: boolean;
   report: Report | null;
   apply: () => void;
@@ -104,8 +131,12 @@ export interface CellEditing<Row> {
 
 /** The editing in the cells of a list (see the top of this file). */
 export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row>): CellEditing<Row> {
-  const { entity, shown, name, active, version, table, focusRow } = setup;
+  const { entity, shown, name, active, version, table, focusRow, reveal, hold } = setup;
   const { editable: writable, readOnlyNote, onEdited } = useContext(EditorContext);
+  // The tab of the profile the list is in, as a club's squad is.
+  const slot = useContext(ProfileSlotContext);
+  const holdTab = slot?.hold;
+  const revealTab = slot?.reveal;
   const [fieldList, setFieldList] = useState<readonly EditField[]>(NO_FIELDS);
   const [waiting, setWaiting] = useState<ReadonlyMap<number, Waiting>>(NO_WAITING);
   const [open, setOpen] = useState<OpenCell | null>(null);
@@ -160,11 +191,11 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
   };
 
   /** The field `column` shows, when an input exists for it: a nation or a city is picked in the profile only. */
-  const fieldOf = (column: ListColumn<Row>): EditField | undefined => {
+  const fieldOf = (column: CellColumn): EditField | undefined => {
     const field = column.field === undefined ? undefined : fields.get(column.field);
     return field?.kind === "pointer" ? undefined : field;
   };
-  const editable = (column: ListColumn<Row>) => entity !== null && fieldOf(column) !== undefined;
+  const editable = (column: CellColumn) => entity !== null && fieldOf(column) !== undefined;
 
   /**
    * Keeps what `cell` holds as the value waiting for its field; false, and nothing kept, when the field does not take
@@ -200,17 +231,26 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
     return true;
   };
 
+  /** Closes the open input, if there is one, as the focus leaving it does: a value its field takes is kept. */
+  const settle = () => {
+    const now = openNow.current;
+    if (now !== null) {
+      keep(now);
+      changeOpen(null);
+    }
+  };
+
   /** The columns of the row whose values are `start` that can be edited for him, in the order shown. */
   const editableFor = (start: FieldValues) =>
     (shown ?? []).filter((column) => editable(column) && start[column.field ?? ""] !== undefined);
 
   /** Opens the input of `column` for the person whose values are `start`, with the value waiting, if one does. */
-  const openAt = (at: Omit<OpenCell, "column" | "key" | "text">, column: ListColumn<Row>) => {
+  const openAt = (at: Omit<OpenCell, "column" | "key" | "text">, column: CellColumn) => {
     const key = column.field ?? "";
     changeOpen({ ...at, column: column.id, key, text: waitingNow.current.get(at.uid)?.typed[key] });
   };
 
-  const begin = async (row: Row, index: number, column?: ListColumn<Row>) => {
+  const begin = async (row: Row, index: number, column?: CellColumn) => {
     if (entity === null || applying || (column !== undefined && !editable(column))) {
       return;
     }
@@ -219,11 +259,7 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
       return;
     }
     const before = openNow.current;
-    if (before !== null) {
-      // The input open before keeps what it holds, if its field takes it.
-      keep(before);
-      changeOpen(null);
-    }
+    settle();
     const ask = ++reads.current;
     let start = waitingNow.current.get(row.uid)?.start ?? (before?.uid === row.uid ? before.start : undefined);
     if (start === undefined) {
@@ -308,8 +344,52 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
       ) {
         return;
       }
-      keep(now);
-      changeOpen(null);
+      settle();
+    },
+    // What the game has now for someone whose input is open or whose values wait. A value it has already waits no more;
+    // one it has not any more, of a contract that is over, say, stays compared with what it was: the game refuses it,
+    // and says why.
+    compare: (uid: number, now: FieldValues) => {
+      const cell = openNow.current;
+      if (cell?.uid === uid) {
+        changeOpen({ ...cell, start: { ...cell.start, ...now } });
+      }
+      const waits = waitingNow.current.get(uid);
+      if (waits === undefined) {
+        return;
+      }
+      const start = { ...waits.start, ...now };
+      const typed = Object.fromEntries(
+        Object.entries(waits.typed).filter(([key, text]) => {
+          const field = fields.get(key);
+          const stored = start[key];
+          return field === undefined || stored === undefined || judge(field, stored, text).status !== "same";
+        }),
+      );
+      const next = new Map(waitingNow.current);
+      if (Object.keys(typed).length === 0) {
+        next.delete(uid);
+      } else {
+        next.set(uid, { ...waits, start, typed });
+      }
+      changeWaiting(next);
+      if (next.size === 0) {
+        setConfirm(null);
+      }
+    },
+    // Asks before the values waiting are lost, and runs `proceed` once they are let go. What the open input holds is
+    // one of them; when nothing waits after all, as its field does not take that, there is nothing to ask.
+    ask: (proceed: () => void) => {
+      if (applying) {
+        return;
+      }
+      settle();
+      if (waitingNow.current.size === 0) {
+        proceed();
+        return;
+      }
+      reveal?.();
+      setConfirm({ then: proceed });
     },
   };
   const latest = useRef(handlers);
@@ -344,9 +424,9 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
   }, [open, openField, entity, applying]);
 
   const draw = useMemo(
-    () => (row: Row, column: ListColumn<Row>, cell: ReactNode): ReactNode => {
+    () => (row: Row, column: CellColumn, cell: ReactNode): ReactNode => {
       const key = column.field;
-      if (key === undefined || entity === null || !isValidElement<{ className?: string }>(cell)) {
+      if (key === undefined || entity === null || !isValidElement<{ className?: string; children?: ReactNode }>(cell)) {
         return cell;
       }
       const className = cell.props.className ?? "";
@@ -362,6 +442,10 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
             // A click in the input is not one on the row, which would open its profile.
             onClick={(event) => event.stopPropagation()}
           >
+            {/* What the cell showed keeps its room in a table whose columns are as wide as their values. */}
+            <span className="cell-was" aria-hidden="true">
+              {cell.props.children}
+            </span>
             <SessionContext.Provider value={session}>
               <EditInput field={key} inFact />
             </SessionContext.Provider>
@@ -385,7 +469,7 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
         title: editText.was(valueText(field, shownValue(field, stored))),
       };
       const td = cell as ReactElement<{ className?: string; title?: string }>;
-      return cloneElement(td, marked, valueText(field, verdict.shown));
+      return cloneElement(td, marked, column.written?.(verdict.shown) ?? valueText(field, verdict.shown));
     },
     [entity, open, session, waiting, fields],
   );
@@ -398,18 +482,57 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
     [waiting, fieldList],
   );
 
-  // While values wait, another tab, another search and the like ask first (see `askToLeave`).
-  const guarded = active && (changes.length > 0 || applying);
+  // The game was read or written again while values wait, by an action on the whole team over a squad's table, say: what
+  // they are compared with is read again too, so that the cells and the bar say what the game has now.
+  useEffect(() => {
+    if (entity === null) {
+      return;
+    }
+    let cancelled = false;
+    const uids = new Set(waitingNow.current.keys());
+    if (openNow.current !== null) {
+      uids.add(openNow.current.uid);
+    }
+    for (const uid of uids) {
+      readValues(entity, uid).then(
+        (now) => {
+          if (!cancelled) {
+            latest.current.compare(uid, now);
+          }
+        },
+        () => {
+          // They stay compared with what the game had: Apply says what is wrong.
+        },
+      );
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [entity, version]);
+
+  // While values wait, another tab, another search and the like ask first (see `askToLeave`), and so does what the list
+  // is a part of. A new value typed in the open input counts: a shortcut can leave the list with the focus still in it.
+  const stored = open?.start[open.key];
+  const typing =
+    openField !== undefined && stored !== undefined && judge(openField, stored, open?.text).status === "changed";
+  const guarded = active && (changes.length > 0 || typing || applying);
   useEffect(() => {
     if (!guarded) {
       return;
     }
-    return guardList((proceed) => {
-      if (!applying) {
-        setConfirm({ then: proceed });
+    const guard: LeaveGuard = (proceed) => latest.current.ask(proceed);
+    // Asked from elsewhere, the tab of the profile the list is in is shown first, so that the question can be read.
+    const asked: LeaveGuard = (proceed) => {
+      revealTab?.();
+      guard(proceed);
+    };
+    const releases = [guardList(asked), holdTab?.(guard), hold?.(guard)];
+    return () => {
+      for (const release of releases) {
+        release?.();
       }
-    });
-  }, [guarded, applying]);
+    };
+  }, [guarded, holdTab, revealTab, hold]);
 
   const discard = () => {
     changeOpen(null);
@@ -423,11 +546,7 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
     if (entity === null || applying) {
       return;
     }
-    const now = openNow.current;
-    if (now !== null) {
-      keep(now);
-      changeOpen(null);
-    }
+    settle();
     const all = [...waitingNow.current];
     if (all.length === 0) {
       return;
@@ -481,6 +600,7 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
     changes,
     reviewing: reviewing && changes.length > 0,
     confirming: confirm !== null,
+    question: confirm,
     applying,
     report,
     apply: () => void apply(),
@@ -497,22 +617,22 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
 }
 
 /**
- * The bar between a list's filters and its table, in the look of a profile's edit bar: what the last Apply said, and
- * while values wait how many, the list of them, Discard and Apply; or the question asked before they are thrown away.
- * It takes no room while it is empty; its report is in a live region that is always there.
+ * The bar between a list's filters and its table, or at the foot of a squad, in the look of a profile's edit bar: what
+ * the last Apply said, and while values wait how many, the list of them, Discard and Apply; or the question asked before
+ * they are thrown away. It takes no room while it is empty; its report is in a live region that is always there.
  */
 export function CellEditBar<Row>({ cells }: { cells: CellEditing<Row> }) {
-  const { changes, reviewing, confirming, applying, report } = cells;
+  const { changes, reviewing, confirming, question, applying, report } = cells;
   const reviewId = useId();
   const keepButton = useRef<HTMLButtonElement>(null);
   const count = changes.length;
 
-  // The question takes the place of the buttons: focus goes to its safe answer.
+  // The question takes the place of the buttons: focus goes to its safe answer, each time it is asked.
   useEffect(() => {
-    if (confirming) {
+    if (question !== null) {
       keepButton.current?.focus();
     }
-  }, [confirming]);
+  }, [question]);
 
   return (
     <div className="edit-bar cell-bar">
@@ -548,7 +668,18 @@ export function CellEditBar<Row>({ cells }: { cells: CellEditing<Row> }) {
         </ul>
       )}
       {(count > 0 || applying) && (
-        <div className="edit-footer" role="group" aria-label={listRowsText.cellChanges}>
+        <div
+          className="edit-footer"
+          role="group"
+          aria-label={listRowsText.cellChanges}
+          onKeyDown={(event) => {
+            // Escape is the question's, and keeps the values: a profile beside or around the list closes on it too.
+            if (confirming && event.key === "Escape") {
+              event.stopPropagation();
+              cells.keepEditing();
+            }
+          }}
+        >
           {confirming ? (
             <>
               <span className="edit-count">{editText.confirmDiscard(count)}</span>

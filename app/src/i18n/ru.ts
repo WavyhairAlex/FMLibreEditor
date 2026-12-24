@@ -2877,10 +2877,12 @@ export const ru: Strings = {
 
     captainShort: "К",
     viceCaptainShort: "ВК",
-    menuLabel: (name) => `Капитанство: ${name}`,
-    menuTitle: "Капитанство",
+    menuLabel: (name) => `Действия: ${name}`,
+    menuTitle: "Действия",
     makeCaptain: "Сделать капитаном",
     makeViceCaptain: "Сделать вице-капитаном",
+    removeUnhappiness: "Убрать недовольство",
+    unhappinessRemoved: (name) => `${name}: недовольство убрано`,
     nowCaptain: (name) => `${name} теперь капитан`,
     nowViceCaptain: (name) => `${name} теперь вице-капитан`,
     noCaptain: "Теперь капитана нет",
@@ -2900,7 +2902,7 @@ export const ru: Strings = {
       morale: "Мораль",
       cohesion: "Сыгр.",
       tactics: "Тактика",
-      actions: "Капитанство",
+      actions: "Действия",
     },
     sortBy: (by) => `Сортировать: ${by}`,
     sortNames: {

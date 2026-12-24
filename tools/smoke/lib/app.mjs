@@ -39,7 +39,7 @@ const STARTED = `(!!document.querySelector(".connect, .views") && !document.quer
  */
 const CALLS_OUT = `(window.__TAURI_INTERNALS__.callbacks?.size ?? 0)`;
 
-const KEYS = { Escape: 27, Tab: 9, Enter: 13, ArrowUp: 38, ArrowDown: 40 };
+const KEYS = { Escape: 27, Tab: 9, Enter: 13, ArrowUp: 38, ArrowDown: 40, F2: 113 };
 
 /** The CDP address of the app's page, once its WebView2 is up. */
 async function pageUrl(port, child) {

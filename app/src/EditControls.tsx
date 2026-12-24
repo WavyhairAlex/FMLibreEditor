@@ -13,7 +13,7 @@ import {
 import { valueText, type Pending } from "./editDraft";
 import { isoFromNumber, isStoredFiner } from "./editing";
 import { currencySymbol } from "./format";
-import { dropSecondClick, selectOnClick } from "./inputFocus";
+import { selectOnClick, startOnClick } from "./inputFocus";
 import { changesText, choiceLabel, editText, fieldLabel, valueChange } from "./labels";
 import {
   ShownValuesContext,
@@ -194,22 +194,7 @@ export function useShownValue(field: string | undefined): ShownValueProps {
   if (start === null) {
     return { className };
   }
-  return {
-    className,
-    // The end of a drag that selected the value, to copy it, is a click too. What was selected before goes at the
-    // press, as the browser would keep it until after the click.
-    onMouseDown: (event) => {
-      if (event.button === 0) {
-        window.getSelection()?.removeAllRanges();
-      }
-    },
-    onClick: () => {
-      if (window.getSelection()?.isCollapsed ?? true) {
-        dropSecondClick();
-        start(field);
-      }
-    },
-  };
+  return { className, ...startOnClick(() => start(field)) };
 }
 
 /** The Edit button in the header of a profile. It stays while editing, pressed, and then ends the editing like Done. */

@@ -2,10 +2,12 @@
 // says of the first team, a name in a card opens the player over the page, Club profile opens the club in the Clubs
 // tab, and Ctrl+1 comes back. The summary line has the team's average energy and morale, a card's title lists its
 // players alone in the table until Show all, and the head names the next match's opponent. The development card counts
-// who moved since `squad_progress` with a month's days. More actions > Choose buttons… makes Refresh all a button,
-// and Reset puts the row back (localStorage is left as it was found). In a save where the user has no club, the page
-// offers to follow one. Writes nothing.
-import { VIS } from "../lib/app.mjs";
+// who moved since `squad_progress` with a month's days. A value of the squad edited in its cell waits in the bar at the
+// foot of the page, which asks before another view takes it away; the menu of a player's row offers to remove his
+// unhappiness where something makes him unhappy. More actions > Choose buttons… makes Refresh all a button, and Reset
+// puts the row back (localStorage is left as it was found). In a save where the user has no club, the page offers to
+// follow one. Writes nothing.
+import { sleep, VIS } from "../lib/app.mjs";
 import { humanClubs } from "../lib/witness.mjs";
 
 export const name = "home";
@@ -145,6 +147,8 @@ export async function run({ app, report }) {
     report.check("a team with nobody playing for it has no averages", !summary.includes("average energy"), summary);
   }
 
+  await squadCells({ app, report, club: own[0] });
+
   // The title of a card with players lists them alone in the table; Show all lists everyone again.
   const title = `document.querySelector(".home-card h3 button[aria-pressed]")`;
   const ROWS = `document.querySelectorAll(".home .squad-grid tbody tr").length`;
@@ -232,4 +236,107 @@ export async function run({ app, report }) {
 
   const log = await app.must("change_log");
   report.check("nothing was written", log.length === 0, `${log.length} changes`);
+}
+
+/**
+ * The values of the squad edited in their cells, and the menu of a player's row; nothing is applied. One click on a
+ * player's morale puts the input of it in the cell, with the game's value, and neither the columns nor the row move. A
+ * value kept with Enter waits: marked in its cell, counted in the bar at the foot of the page, and not written. Another
+ * view asks first, and Escape keeps the value; Discard lets it go. F2 on his name opens his first value, and Escape
+ * closes it again. In the menus of the rows, Remove unhappiness is dimmed for a player `player_details` gives no
+ * reason that lasts, and can be pressed for one it does.
+ */
+async function squadCells({ app, report, club }) {
+  const table = `document.querySelector(".home .squad-grid")`;
+  if (await app.js(`!${table}.querySelector("td.cell-click")`)) {
+    report.skip("editing in the squad's cells", "the game cannot be written to");
+    return;
+  }
+  const [{ players }] = await app.must("club_squads", { uid: club });
+  const rowOf = (uid) => `${table}.querySelector('button[data-mini="player:${uid}"]').closest("tr")`;
+  const player = players.find((other) => other.playsHere);
+  if (player === undefined) {
+    report.skip("editing in the squad's cells", "nobody plays for the first team");
+    return;
+  }
+  const place = await app.js(`[...${table}.tHead.rows[0].cells].findIndex((th) => th.textContent.trim() === "Morale")`);
+  const cell = `${rowOf(player.uid)}.cells[${place}]`;
+  const name = `${rowOf(player.uid)}.querySelector(".name-link")`;
+  const input = `${table}.querySelector('td.cell-edit .edit-input')`;
+  const foot = `document.querySelector(".home .cell-bar .edit-footer")`;
+  const sizes = () => app.js(`JSON.stringify([
+    ...[...${table}.tHead.rows[0].cells].map((th) => th.getBoundingClientRect().width),
+    ${rowOf(player.uid)}.getBoundingClientRect().height,
+  ].map((size) => Math.round(size * 10) / 10))`);
+
+  const before = await sizes();
+  await app.click(cell, `${player.name}'s morale`);
+  await app.waitFor(`${cell}.contains(${input})`, "the input of his morale");
+  const shown = await app.js(`${input}.value`);
+  const open = await sizes();
+  report.check("one click on a value of the squad puts its input in the cell, and nothing moves",
+    Number(shown) === player.morale && (await app.js(`${input} === document.activeElement`)) && open === before,
+    `${player.name}: ${shown} (the game has ${player.morale}); ${open === before ? "as wide as before" : `${before} → ${open}`}`);
+
+  const to = player.morale < 20 ? player.morale + 1 : player.morale - 1;
+  await app.setInput(input, to);
+  await app.press("Enter");
+  await app.waitFor(`${foot}?.querySelector(".edit-count.pending")?.textContent === "1 change" && !${input}`, "one change waiting");
+  const waiting = await app.js(`${cell}.classList.contains("cell-pending") ? ${cell}.textContent : ""`);
+  const stored = (await app.must("read_values", { entity: "player", uid: player.uid })).morale;
+  const inView = await app.js(`${foot}.getBoundingClientRect().bottom <= innerHeight`);
+  report.check("kept, it waits in its cell and in the bar at the foot of the page, and nothing is written",
+    waiting === `${to} / 20` && stored === player.morale && inView && (await sizes()) === before,
+    `${waiting}; the game has ${stored}; the bar ${inView ? "in view" : "out of view"}`);
+  await app.shot("home-cell-waiting");
+
+  await app.chord("2");
+  const asked = await app.waitFor(`${foot}?.textContent.includes("Discard 1 change?")`, "the question", 5000)
+    .then(() => true, () => false);
+  const stayed = await app.js(ACTIVE_TAB);
+  await app.press("Escape");
+  const kept = await app.js(`${foot}?.querySelector(".edit-count.pending")?.textContent ?? ""`);
+  report.check("another view asks before it is lost, and Escape keeps it", asked && stayed === "My club" && kept === "1 change",
+    `${asked ? "asked" : "not asked"} in ${stayed}; then ${kept}`);
+  await app.click(`[...${foot}.querySelectorAll("button")].find((b) => b.textContent.trim() === "Discard")`, "Discard");
+  await app.waitFor(`!${foot}`, "the bar to go");
+  const back = await app.js(`${cell}.textContent`);
+  report.check("Discard puts the game's value back in the cell", back === `${player.morale} / 20`, back);
+
+  await app.js(`(${name}.focus(), true)`);
+  await app.press("F2");
+  const first = await app.waitFor(`${input}?.dataset.field`, "the input F2 opens", 5000).catch(() => "none");
+  await app.press("Escape");
+  const closed = await app.js(`!${input} && document.activeElement === ${name}`);
+  report.check("F2 on his name opens his first value, and Escape closes it again", first === "current_ability" && closed,
+    `${first}; ${closed ? "closed, the name has the focus" : "not closed"}`);
+
+  // A player with a reason to be unhappy that lasts, and one with none.
+  const wanted = new Map();
+  for (const other of players.filter((one) => one.playsHere)) {
+    const { contract } = await app.must("player_details", { uid: other.uid });
+    const unhappy = contract?.concerns.some((concern) => concern.ended === null) ?? false;
+    if (!wanted.has(unhappy)) wanted.set(unhappy, other);
+    if (wanted.size === 2) break;
+  }
+  for (const [unhappy, other] of wanted) {
+    const button = `${rowOf(other.uid)}.querySelector(".squad-menu-toggle")`;
+    await app.click(button, `the menu of ${other.name}`);
+    const item = `document.querySelector('.squad-actions-menu [data-action="removeUnhappiness"]')`;
+    await app.waitFor(item, "the menu of his row");
+    // The item waits, dimmed, until his profile is read.
+    if (unhappy) {
+      await app.waitFor(`!${item}.hasAttribute("aria-disabled")`, "the item", 10000).catch(() => {});
+    } else {
+      await sleep(1000);
+    }
+    const { label, dimmed, note } = await app.js(`({
+      label: ${item}.textContent, dimmed: ${item}.hasAttribute("aria-disabled"), note: ${item}.dataset.tip })`);
+    await app.press("Escape");
+    await app.waitFor(`!${item}`, "the menu to close");
+    report.check(`the menu of ${unhappy ? "an unhappy" : "a content"} player's row ${unhappy ? "removes" : "has no"} unhappiness`,
+      label === "Remove unhappiness" && dimmed === !unhappy && (unhappy || note === "Nothing makes him unhappy"),
+      `${other.name}: ${label}, ${dimmed ? "dimmed" : "on offer"}; ${note}`);
+  }
+  if (!wanted.has(true)) report.skip("the menu of an unhappy player's row", "nobody in the first team is unhappy");
 }

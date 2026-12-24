@@ -1238,7 +1238,7 @@
       {
         "name": "menu",
         "value": "0 10px 28px rgb(0 0 0 / 0.25)",
-        "purpose": "The captain menu hanging from a squad row."
+        "purpose": "The menu hanging from a squad row."
       },
       {
         "name": "ink-ring",

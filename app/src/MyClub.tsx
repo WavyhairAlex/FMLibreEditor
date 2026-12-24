@@ -37,6 +37,7 @@ import type {
   StaffPage,
   StaffSummary,
 } from "./types";
+import { askToLeave } from "./useProfileEditing";
 
 /** Where the club picked to follow is kept: its UID. */
 const FOLLOW_KEY = "fmlibre.homeClub";
@@ -225,9 +226,12 @@ export function MyClub({ version, gameDate, onOpenClub, onEmpty }: MyClubProps) 
               subjects={subjects ?? []}
               version={version}
               gameDate={gameDate}
-              onSubject={(uid) => setChosen(Math.max(0, (subjects ?? []).findIndex((other) => other.uid === uid)))}
-              onOpenClub={onOpenClub}
-              onPick={() => setPicking(true)}
+              // Another club, and the search for one, take the place of the squad: values waiting in its cells ask first.
+              onSubject={(uid) =>
+                askToLeave(() => setChosen(Math.max(0, (subjects ?? []).findIndex((other) => other.uid === uid))))
+              }
+              onOpenClub={(club) => askToLeave(() => onOpenClub(club))}
+              onPick={() => askToLeave(() => setPicking(true))}
             />
             <SquadTab
               key={`squad-${subject.uid}`}

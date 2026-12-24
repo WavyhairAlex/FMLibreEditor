@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { EditableValue } from "./EditControls";
 import { freezeMoney, frozenClubs, renameStadium, stadiumName } from "./editing";
 import { converts, inCurrency } from "./currency";
@@ -53,7 +53,7 @@ import {
   type Stadium,
   type StadiumName,
 } from "./types";
-import { EditorContext, useProfileEditing } from "./useProfileEditing";
+import { EditorContext, useProfileEditing, type LeaveGuard, type ProfileEditing } from "./useProfileEditing";
 
 const text = clubProfileText;
 
@@ -97,7 +97,32 @@ interface ClubProfileProps {
 /** The profile of one club. Mount it with `key={uid}` so a new club starts at the top. */
 export function ClubProfile({ club, version, tab, onTab, onClose }: ClubProfileProps) {
   const loaded = useProfileDetails<ClubDetails>("club_details", club.uid, version);
-  const editing = useProfileEditing("club", club.uid);
+  // The values waiting in the cells of the squad are lost with its tab: another tab, Edit and closing the profile ask
+  // first. The list keeps one open tab for all the clubs it has open, so once values wait here the squad stays on show
+  // in this profile, whatever tab another club's goes to, until another one is picked in this one.
+  const squadGuard = useRef<LeaveGuard | null>(null);
+  const [onSquad, setOnSquad] = useState(false);
+  const holdSquad = useCallback((guard: LeaveGuard) => {
+    squadGuard.current = guard;
+    setOnSquad(true);
+    return () => {
+      squadGuard.current = null;
+    };
+  }, []);
+  const askSquad = (proceed: () => void) => (squadGuard.current ? squadGuard.current(proceed) : proceed());
+  const open = onSquad ? "squad" : tab;
+  const pick = useCallback(
+    (next: ClubTab) => {
+      setOnSquad(false);
+      onTab(next);
+    },
+    [onTab],
+  );
+  const profileEditing = useProfileEditing("club", club.uid);
+  const editing: ProfileEditing = {
+    ...profileEditing,
+    begin: (field) => askSquad(() => profileEditing.begin(field)),
+  };
   const favourite = useKeptProfile("club", club.uid);
   const base = useId();
   const details = loaded?.details;
@@ -110,13 +135,13 @@ export function ClubProfile({ club, version, tab, onTab, onClose }: ClubProfileP
   // The club is edited on the Overview and the Stadium tab, which have its inputs: editing starts on the Overview
   // unless the Stadium tab is open, and the Squad and Staff tabs are not offered until it is done.
   const locked = editing.stage !== "view";
-  const away = locked && LOCKED_WHILE_EDITED.includes(tab);
+  const away = locked && LOCKED_WHILE_EDITED.includes(open);
   useEffect(() => {
     if (away) {
-      onTab("overview");
+      pick("overview");
     }
-  }, [away, onTab]);
-  const shown = away ? "overview" : tab;
+  }, [away, pick]);
+  const shown = away ? "overview" : open;
   const ids = (id: ClubTab) => panelIds(base, id, shown);
   const changed = useChangedTabs(editing, clubTabOf);
   const seen = useSeenTabs(shown);
@@ -160,7 +185,7 @@ export function ClubProfile({ club, version, tab, onTab, onClose }: ClubProfileP
               return id === "staff" ? text.staffLocked : text.squadLocked;
             }}
             changed={changed}
-            onSelect={onTab}
+            onSelect={(id) => (id === shown ? undefined : askSquad(() => pick(id)))}
           />
         ) : (
           <TabsPlaceholder />
@@ -169,7 +194,7 @@ export function ClubProfile({ club, version, tab, onTab, onClose }: ClubProfileP
       shownTab={shown}
       wide={details !== undefined && shown === "squad"}
       loaded={loaded}
-      onClose={onClose}
+      onClose={() => askSquad(onClose)}
       editing={editing}
     >
       {/* The Overview and the Stadium hold the club's inputs, and History reads nothing until it is opened: they stay
@@ -178,7 +203,13 @@ export function ClubProfile({ club, version, tab, onTab, onClose }: ClubProfileP
         <>
           <ClubBody details={details} version={version} panel={ids("overview")} />
           {shown === "squad" && (
-            <SquadTab clubUid={club.uid} clubName={info.name} version={version} panel={ids("squad")} />
+            <SquadTab
+              clubUid={club.uid}
+              clubName={info.name}
+              version={version}
+              panel={ids("squad")}
+              onHold={holdSquad}
+            />
           )}
           {shown === "staff" && (
             <ClubStaffTab
