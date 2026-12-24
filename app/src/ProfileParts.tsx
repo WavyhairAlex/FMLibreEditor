@@ -13,7 +13,7 @@ import { Ability } from "./Ability";
 import { call } from "./api";
 import { bandLimits, useAppearance } from "./appearance";
 import { useClubTheme, type Colours } from "./clubColours";
-import { EditableValue, EditBar, EditButton, EditInput, LOWER_IS_BETTER } from "./EditControls";
+import { EditableValue, EditBar, EditButton, EditInput, LOWER_IS_BETTER, useShownValue } from "./EditControls";
 
 export { LOWER_IS_BETTER };
 import { converts } from "./currency";
@@ -42,8 +42,8 @@ import {
   EditorContext,
   NONE_SAVED,
   ProfileSlotContext,
-  SavedContext,
   SessionContext,
+  ShownValuesContext,
   useEditableField,
   useEditSession,
   type ProfileEditing,
@@ -215,6 +215,8 @@ export function ProfileFrame(props: ProfileFrameProps) {
   const pair = area?.pair ?? false;
   const [small, setSmall] = useState(false);
   const closeProfile = editing ? () => editing.guardClose(onClose) : onClose;
+  // A click on a value edits it whenever Edit would: the game can be written to, and the profile has been read.
+  const start = editing?.editable && editing.stage === "view" && loaded?.details !== undefined ? editing.begin : null;
   // Escape gives the list back first.
   const onEscape = full ? () => setFull(false) : editing ? () => editing.escape(onClose) : onClose;
   const panelWidth = usePanelWidth(wide ? "wide" : "profile");
@@ -272,8 +274,8 @@ export function ProfileFrame(props: ProfileFrameProps) {
   // The inputs reach the whole panel, so `side` can hold one too (a club's reputation is in the header).
   return (
     <SessionContext.Provider value={editing?.session ?? null}>
-      <SavedContext.Provider value={editing?.saved ?? NONE_SAVED}>
-        {/* A logo that opens its club closes a profile shown as a dialog first (see `ClubLogo`). */}
+      <ShownValuesContext.Provider value={{ saved: editing?.saved ?? NONE_SAVED, start }}>
+        {/* A logo or a name that opens its club closes a profile shown as a dialog first (see `ClubLink`). */}
         <DialogCloser.Provider value={modal ? onClose : null}>
           <section
             ref={section}
@@ -405,7 +407,7 @@ export function ProfileFrame(props: ProfileFrameProps) {
             {editing && <EditBar editing={editing} />}
           </section>
         </DialogCloser.Provider>
-      </SavedContext.Provider>
+      </ShownValuesContext.Provider>
     </SessionContext.Provider>
   );
 }
@@ -636,8 +638,7 @@ export function RatingList({ rows }: { rows: RatingRow[] }) {
 
 function RatingItem({ row }: { row: RatingRow }) {
   const editing = useEditableField(row.field);
-  // A rating just written is lit for a moment, as any value written is (see `EditableValue`).
-  const saved = useContext(SavedContext).has(row.field ?? "");
+  const shown = useShownValue(row.field);
   const band = row.value === undefined ? "value" : `value ${tierClass(row.value, row.lowerIsBetter)}`;
   return (
     <div className="stat" title={row.title}>
@@ -647,7 +648,7 @@ function RatingItem({ row }: { row: RatingRow }) {
           <EditInput field={row.field} />
         </dd>
       ) : (
-        <dd className={saved ? `${band} just-saved` : band}>
+        <dd {...shown} className={`${band} ${shown.className}`.trim()}>
           {row.trend && (
             <span className={`trend ${row.trend.good ? "good" : "bad"}`} title={row.trend.title} aria-label={row.trend.title}>
               {row.trend.up ? "▲" : "▼"}

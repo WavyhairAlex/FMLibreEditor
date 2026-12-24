@@ -2861,6 +2861,38 @@ input::placeholder {
   margin-block: -3px;
 }
 
+/* A club's logo and name in a profile that open the club (see ClubLink): the name reads as the words around it until
+   the pointer or the keyboard is on it, then as a link, as a player's name does in a squad. */
+.club-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+/* Never taller than a line of text (see .with-picture > .picture), or the name sits higher than the label beside it. */
+.club-link > .picture {
+  margin-block: -3px;
+}
+
+.club-link-name {
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+}
+
+.club-link:is(:hover, :active, :focus-visible):not(:disabled) {
+  background: none;
+  color: var(--accent-text);
+}
+
+.club-link:is(:hover, :focus-visible) .club-link-name {
+  text-decoration-color: currentColor;
+}
+
 /* Player profile */
 
 @keyframes entry-open {
@@ -3766,7 +3798,9 @@ input::placeholder {
   background: var(--accent);
 }
 
+/* As wide in every row, so that the bars end in line. */
 .figure {
+  display: inline-block;
   min-width: 40px;
   font-weight: 600;
   text-align: right;
@@ -4057,6 +4091,35 @@ input::placeholder {
   outline-offset: 1px;
 }
 
+/* A value of a profile that a click turns into its input (see useShownValue): under the pointer it has the frame of
+   one, drawn around it so that nothing moves. The frame takes the click too: a number alone is a small thing to hit. */
+.click-to-edit {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  cursor: text;
+}
+
+.click-to-edit::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2px -6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+/* Clear of the label, which is closer to the value in the small header. */
+.profile.small-head .profile-abilities .click-to-edit::before {
+  inset-inline: -4px;
+}
+
+/* Not while the value is lit as just written: the frame would cover the light. */
+.click-to-edit:hover:not(.just-saved)::before {
+  border-color: var(--border-strong);
+  background: var(--field);
+}
+
 /* A value other than the game's is marked with the highlighter, inside an ink frame, until it is applied. */
 .edit-input.changed,
 .edit-flag.changed {
@@ -4170,10 +4233,14 @@ select.edit-input {
   color: var(--text);
 }
 
-.position-rating {
+.position-rating,
+.position-rating > .click-to-edit {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.position-rating {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }

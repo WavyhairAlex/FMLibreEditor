@@ -21,7 +21,7 @@ import {
 import { moveLabel, moveNote, useMoveDialog } from "./MoveDialog";
 import { RetirementPlan } from "./PlayerProfile";
 import { renameLabel, renameNote, useRenameDialog } from "./NamesDialog";
-import { ClubLogo, NationFlag, PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
+import { ClubLink, NationFlag, PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
 import { ProfileHistory } from "./ProfileHistory";
 import { panelIds, ProfileTabs, TabPanel, TabsPlaceholder, useChangedTabs, useSeenTabs } from "./ProfileTabs";
 import { releaseLabel, releaseNote, useReleaseDialog } from "./ReleaseDialog";
@@ -77,19 +77,9 @@ export function employerOf(member: StaffSummary): ReactNode {
   return member.job === null ? <span className="muted">{profileText.unemployed}</span> : null;
 }
 
-/** `employerOf` for a line of text: the club comes with its logo. */
+/** `employerOf` for the profile: the club comes with its logo, and a click on it opens the club. */
 function employerLine(member: StaffSummary): ReactNode {
-  if (member.club === null) {
-    return employerOf(member);
-  }
-  return (
-    <WithPicture
-      inline
-      picture={<ClubLogo uid={member.clubUid} name={member.club} size={PICTURE_SIZE.textLogo} open />}
-    >
-      <span data-mini={member.clubUid === null ? undefined : `club:${member.clubUid}`}>{member.club}</span>
-    </WithPicture>
-  );
+  return member.club === null ? employerOf(member) : <ClubLink uid={member.clubUid} name={member.club} />;
 }
 
 /** The parts that are there, with a dot between them. */
@@ -384,7 +374,7 @@ function StaffDigest({ details }: { details: StaffDetails }) {
     <section className="profile-group">
       <div className="profile-split">
         <dl className="stats">
-          <Fact label={staffListText.columns.club}>{employerOf(details) ?? profileText.none}</Fact>
+          <Fact label={staffListText.columns.club}>{employerLine(details) ?? profileText.none}</Fact>
           {details.job !== null && <Fact label={profileText.job}>{jobLabel(details.job)}</Fact>}
           {contract?.team && contract.team.index > 0 && (
             <Fact label={profileText.staffTeam}>{teamLabel(contract.team)}</Fact>

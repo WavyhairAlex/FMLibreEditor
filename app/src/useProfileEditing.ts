@@ -16,6 +16,7 @@ import { inputState, summarize, type InputState, type Pending, type Typed } from
 import { applyEdits, readValues } from "./editing";
 import { fieldTable } from "./fieldTables";
 import { describeError } from "./format";
+import { focusControl } from "./inputFocus";
 import { editText, fieldLabel } from "./labels";
 import type { EditEntity, EditField, FieldValues, LoggedChange } from "./types";
 
@@ -64,14 +65,22 @@ export const SessionContext = createContext<EditSession | null>(null);
 
 export const useEditSession = () => useContext(SessionContext);
 
-/** No field: what `SavedContext` holds while nothing was just written. */
+/** No field: what `ShownValues` holds while nothing was just written. */
 export const NONE_SAVED: ReadonlySet<string> = new Set();
 
-/**
- * The fields of the profile around the reader that were written a moment ago: their values are lit while they are in
- * it (see `EditableValue`), and it empties again after `SAVED_MS`.
- */
-export const SavedContext = createContext<ReadonlySet<string>>(NONE_SAVED);
+/** What the values of a profile have while it is read (see `useShownValue`). */
+export interface ShownValues {
+  /** The fields that were written a moment ago: their values are lit while they are in it (see `SAVED_MS`). */
+  saved: ReadonlySet<string>;
+  /**
+   * Starts editing the profile with the focus in the input of a field, as a click on its value does. Null while a click
+   * does nothing: the game cannot be written to, the profile is still being read, or it is being edited already.
+   */
+  start: ((field: string) => void) | null;
+}
+
+/** The same of the profile around the reader. */
+export const ShownValuesContext = createContext<ShownValues>({ saved: NONE_SAVED, start: null });
 
 /** How long a value just written stays lit: as long as the flash of App.css (`--motion-flash`), and a little more. */
 const SAVED_MS = 1300;
@@ -109,12 +118,12 @@ export interface ProfileEditing {
   confirming: boolean;
   applying: boolean;
   report: Report | null;
-  /** The fields the last Apply wrote, for a moment after it (see `SavedContext`). */
+  /** The fields the last Apply wrote, for a moment after it (see `ShownValues`). */
   saved: ReadonlySet<string>;
   /** The Edit button, so that focus can come back to it. */
   editButton: RefObject<HTMLButtonElement | null>;
-  /** Reads the field table and the values, then shows the inputs. */
-  begin: () => void;
+  /** Reads the field table and the values, then shows the inputs; the one of `field`, where it is given, gets focus. */
+  begin: (field?: string) => void;
   apply: () => void;
   /** Puts every input back to the value the game has. */
   discard: () => void;
@@ -325,7 +334,7 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
     }
   };
 
-  const begin = async () => {
+  const begin = async (field?: string) => {
     if (!editable || stage !== "view") {
       return;
     }
@@ -342,6 +351,7 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
       setRefused({});
       setReviewing(false);
       setConfirm(null);
+      refocus.current = field === undefined ? null : inputOf(field);
       setStage("edit");
     } catch (e) {
       if (alive.current) {
@@ -351,15 +361,17 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
     }
   };
 
-  // Where keyboard focus goes when an Apply that left the inputs open is over: the buttons are disabled while it
-  // runs, and focus on one of them would be lost.
+  // Where focus goes once the inputs are there to take it: when a click on a value started the editing, to the input in
+  // its place, or to the Edit button where the value has none; and when an Apply that left the inputs open is over, as
+  // the buttons are disabled while it runs, and focus on one of them would be lost.
   const refocus = useRef<string | null>(null);
   useEffect(() => {
-    if (!applying && refocus.current !== null) {
-      editButton.current?.closest(".profile")?.querySelector<HTMLElement>(refocus.current)?.focus();
+    if (editing && !applying && refocus.current !== null) {
+      const profile = editButton.current?.closest(".profile");
+      focusControl(profile?.querySelector<HTMLElement>(refocus.current) ?? editButton.current);
       refocus.current = null;
     }
-  }, [applying]);
+  }, [editing, applying]);
 
   const apply = async () => {
     if (!editing || applying || changes.length === 0 || invalid.length > 0) {
@@ -403,7 +415,7 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
       if (refusedKeys.length === 0) {
         stop(true);
       } else {
-        refocus.current = `[data-field="${refusedKeys[0]}"]`;
+        refocus.current = inputOf(refusedKeys[0]);
       }
     } catch (e) {
       if (alive.current) {
@@ -507,6 +519,9 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
     escape,
   };
 }
+
+/** The selector of the input of `field` in the profile being edited (see `EditInput`). */
+const inputOf = (field: string) => `[data-field="${field}"]`;
 
 /** `record` without `key`. */
 function without<T>(record: Partial<Record<string, T>>, key: string): Partial<Record<string, T>> {

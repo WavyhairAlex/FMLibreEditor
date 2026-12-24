@@ -39,7 +39,8 @@ The game shows a change once you press **Continue** in FM.
 - A club's squad has a button for each of its teams, its B teams too (Real Madrid: First team,
   U19, Castilla, Real Madrid C), and the actions on a team work on each of them.
 - A name in a club's squad or staff opens that person's profile over it, Edit and all. Resting
-  the pointer on a name shows a small profile, and a club's logo opens the club.
+  the pointer on a name shows a small profile. A club's logo opens the club, and in a profile
+  its name does too: the club a player is on loan at, say, or the one he belongs to.
 - A profile is in tabs under a head that stays in place (a player's: Overview, Attributes,
   Tactics, Contract, Health, Personal, Development, History); a button gives it the whole
   window. History lists what the editor wrote for that player, member of staff or club.
@@ -112,6 +113,8 @@ shows them.
 ## Edit a player or a member of staff
 
 - Attributes, abilities, positions, personality, traits, reputation and more.
+- Click a value in a profile, a club's or a national team's too, and type the new one: the
+  profile opens for editing, as with **Edit**, with that value selected.
 - Edit a value in its cell of the players' or the staff's list: double-click it (or F2), and
   the values you keep wait in a bar over the table until you apply or discard them.
 - While you edit a player, the current ability his attributes and positions fit, as FM's own

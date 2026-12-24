@@ -9,6 +9,7 @@ import { call } from "./api";
 import { toPounds, toShown } from "./currency";
 import { describeError, formatMoney, formatNumber } from "./format";
 import { InfoTip } from "./InfoTip";
+import { selectOnClick } from "./inputFocus";
 import { leaguePrizesText as text } from "./labels";
 import { GroupTitle, Fact } from "./ProfileParts";
 import type { CompetitionPrizes, LeaguePrizes, LeaguePrizesSet, PrizeInput, StagePrizes } from "./types";
@@ -188,6 +189,7 @@ function StageAmounts({ club, index, league, stage, several, onSaved }: StageAmo
           aria-invalid={status === " invalid" || undefined}
           value={value}
           disabled={saving}
+          onMouseDown={selectOnClick}
           onChange={(e) => {
             const next = e.currentTarget.value;
             setDraft((d) => ({ ...d, [key]: next }));

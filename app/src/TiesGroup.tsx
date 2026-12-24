@@ -11,7 +11,7 @@ import { describeError } from "./format";
 import { InfoTip } from "./InfoTip";
 import { tieText as text } from "./labels";
 import { ClubLine } from "./MoveDialog";
-import { ClubLogo, NationFlag, PICTURE_SIZE, WithPicture } from "./Picture";
+import { ClubLink, ClubLogo, NationFlag, PICTURE_SIZE, WithPicture } from "./Picture";
 import { Fact } from "./ProfileParts";
 import type { ClubSummary, Nation, PlayerDetails, Tie, TieKind } from "./types";
 import { useModal } from "./useModal";
@@ -41,8 +41,25 @@ const PERMIT_NATIONS: readonly { uid: number; name: string }[] = [
 
 const tieName = (tie: Tie) => tie.name ?? String(tie.targetUid);
 
-/** A tie as one line: the flag or logo and the name, and for a training its rule unless `rule` is false. */
-function TieLine({ tie, rule = true }: { tie: Tie; rule?: boolean }) {
+/**
+ * A tie as one line: the flag or logo and the name, and for a training its rule unless `rule` is false. With `open` a
+ * click on a club shows its profile (see `ClubLink`).
+ */
+function TieLine({ tie, rule = true, open = false }: { tie: Tie; rule?: boolean; open?: boolean }) {
+  const notes = (
+    <>
+      {rule && tie.rule !== null && <span className="tie-rule">{` · ${ruleLabel(tie.rule)}`}</span>}
+      {tie.days !== null && <span className="tie-rule">{` · ${text.daysLeft(tie.days)}`}</span>}
+    </>
+  );
+  if (open && tie.tie === "trainedAtClub") {
+    return (
+      <>
+        <ClubLink uid={tie.targetUid} name={tieName(tie)} />
+        {notes}
+      </>
+    );
+  }
   const picture =
     tie.tie === "trainedAtClub" ? (
       <ClubLogo uid={tie.targetUid} name={tieName(tie)} size={PICTURE_SIZE.textLogo} />
@@ -52,8 +69,7 @@ function TieLine({ tie, rule = true }: { tie: Tie; rule?: boolean }) {
   return (
     <WithPicture inline picture={picture}>
       {tieName(tie)}
-      {rule && tie.rule !== null && <span className="tie-rule">{` · ${ruleLabel(tie.rule)}`}</span>}
-      {tie.days !== null && <span className="tie-rule">{` · ${text.daysLeft(tie.days)}`}</span>}
+      {notes}
     </WithPicture>
   );
 }
@@ -87,7 +103,7 @@ export function TiesGroup({ details }: { details: PlayerDetails }) {
                 <ul className="tie-list">
                   {ties.map((tie) => (
                     <li key={tie.index}>
-                      <TieLine tie={tie} />
+                      <TieLine tie={tie} open />
                     </li>
                   ))}
                 </ul>

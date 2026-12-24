@@ -11,7 +11,7 @@ import { toPounds, toShown } from "./currency";
 import { addReleaseClause, changeClause, removeClause } from "./editing";
 import { describeError, formatAmount, formatDate, formatMoney, formatNumber, formatWage } from "./format";
 import { clauseText as text, profileText, wageWithPeriod } from "./labels";
-import { ClubLogo, PICTURE_SIZE, WithPicture } from "./Picture";
+import { ClubLink } from "./Picture";
 import { Fact } from "./ProfileParts";
 import type { Clause, FmDate, SaleShare } from "./types";
 import { useModal } from "./useModal";
@@ -186,9 +186,7 @@ export function ClauseList({ uid, name, clauses, room, signed, shares }: ClauseL
               >
                 {clauseDetail(clause)}
                 {" · "}
-                <WithPicture inline picture={<ClubLogo uid={share.clubUid} name={club} size={PICTURE_SIZE.textLogo} />}>
-                  <span data-mini={`club:${share.clubUid}`}>{club}</span>
-                </WithPicture>
+                <ClubLink uid={share.clubUid} name={club} />
               </Fact>
             );
           })}

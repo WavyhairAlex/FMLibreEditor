@@ -26,6 +26,7 @@ import { inputState, judge, summarize, valueText, type Pending, type Typed } fro
 import { applyEdits, isStoredFiner, readValues, shownValue } from "./editing";
 import { fieldTable } from "./fieldTables";
 import { describeError } from "./format";
+import { focusControl } from "./inputFocus";
 import { changesText, editText, fieldLabel, listRowsText, valueChange } from "./labels";
 import type { EditField, FieldValues } from "./types";
 import { EditorContext, guardList, SessionContext, type EditSession, type Report } from "./useProfileEditing";
@@ -322,11 +323,7 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
     if (openKey === null) {
       return;
     }
-    const control = table.current?.querySelector<HTMLElement>("td.cell-edit :is(input, select)");
-    control?.focus();
-    if (control instanceof HTMLInputElement && (control.type === "text" || control.type === "number")) {
-      control.select();
-    }
+    focusControl(table.current?.querySelector<HTMLElement>("td.cell-edit :is(input, select)"));
   }, [openKey, table]);
 
   // The input of the open cell, as `EditInput` draws a profile's.

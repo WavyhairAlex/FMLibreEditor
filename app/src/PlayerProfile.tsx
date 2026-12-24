@@ -28,7 +28,7 @@ import { MedicalGroup, percentText } from "./MedicalGroup";
 import { ProfileHistory } from "./ProfileHistory";
 import { panelIds, ProfileTabs, TabPanel, TabsPlaceholder, useChangedTabs, useSeenTabs } from "./ProfileTabs";
 import { moveLabel, moveNote, useMoveDialog } from "./MoveDialog";
-import { ClubLogo, NationFlag, PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
+import { ClubLink, NationFlag, PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
 import { FEET, GOALKEEPING, HIDDEN, isGoalkeeper, MENTAL, PHYSICAL, TECHNICAL } from "./playerAttributes";
 import { PositionFreeze, PositionPitch, PositionRatings } from "./PositionPitch";
 import { PermanentDialog } from "./PermanentDialog";
@@ -222,12 +222,7 @@ export function PlayerProfile({ player, version, onClose, comparison, modal, fut
           {info.club === null ? (
             <span className="muted">{profileText.freeAgent}</span>
           ) : (
-            <WithPicture
-              inline
-              picture={<ClubLogo uid={info.clubUid} name={info.club} size={PICTURE_SIZE.textLogo} open />}
-            >
-              <span data-mini={info.clubUid === null ? undefined : `club:${info.clubUid}`}>{info.club}</span>
-            </WithPicture>
+            <ClubLink uid={info.clubUid} name={info.club} />
           )}
           {info.nation && (
             <>
@@ -497,10 +492,14 @@ function PlayerDigest({ details }: { details: PlayerDetails }) {
             {details.club === null ? (
               <span className="muted">{profileText.freeAgent}</span>
             ) : (
-              <span data-mini={details.clubUid === null ? undefined : `club:${details.clubUid}`}>{details.club}</span>
+              <ClubLink uid={details.clubUid} name={details.club} />
             )}
           </Fact>
-          {details.loan?.club && <Fact label={profileText.loanAt}>{details.loan.club}</Fact>}
+          {details.loan?.club && (
+            <Fact label={profileText.loanAt}>
+              <ClubLink uid={details.loan.clubUid} name={details.loan.club} />
+            </Fact>
+          )}
           {contract && (
             <>
               <Fact label={profileText.squadStatus}>{profileText.squadStatusName(contract.squadStatus)}</Fact>
@@ -707,7 +706,7 @@ function RoleAttributes({ fit }: { fit: RoleFit }) {
 /** "178 cm" in the header; the number is an input while the player is edited. */
 function Height({ cm }: { cm: number }) {
   if (!useEditableField("height")) {
-    return profileText.height(cm);
+    return <EditableValue field="height">{profileText.height(cm)}</EditableValue>;
   }
   return (
     <span className="edit-with-unit">
@@ -822,13 +821,7 @@ function LoanFacts({ uid, name, loan, contract }: { uid: number; name: string; l
   }, [asking]);
 
   const club = (clubUid: number | null, name: string | null) =>
-    name === null ? (
-      profileText.none
-    ) : (
-      <WithPicture inline picture={clubUid !== null && <ClubLogo uid={clubUid} name={name} size={PICTURE_SIZE.textLogo} />}>
-        <span data-mini={clubUid === null ? undefined : `club:${clubUid}`}>{name}</span>
-      </WithPicture>
-    );
+    name === null ? profileText.none : <ClubLink uid={clubUid} name={name} />;
   const date = (value: FmDate | null) => formatDate(value) || profileText.none;
   const yesNo = (on: boolean) => (on ? editText.yes : editText.no);
   // An amount of nothing is no fee, as none is.
