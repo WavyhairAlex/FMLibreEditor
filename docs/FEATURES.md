@@ -122,7 +122,8 @@ shows them.
   the game.
 - The personality the game gives a player (Model Citizen, Determined...), beside the
   Personality title: it changes as you edit his values, so you see it before you apply.
-- Contracts with their bonuses and clauses. One click extends a contract by five years.
+- Contracts with their bonuses and clauses, and every squad status (agreed playing time) the game
+  has for a goalkeeper or for an outfield player. One click extends a contract by five years.
 - Rename a player: first, last, common and full name. The game keeps names in its saves, so a
   new name stays once you save.
 - Change the date of birth of a player or a member of staff, your own manager too: the age

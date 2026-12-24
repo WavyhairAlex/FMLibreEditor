@@ -244,12 +244,16 @@ const PLAYABLE_RATING = 15;
 /** Every eleventh fixture player is a goalkeeper. */
 const isKeeper = (uid: number) => uid % 11 === 0;
 
+/** The squad statuses an outfield player and a goalkeeper can have, in the order the real field table offers them. */
+const OUTFIELD_STATUSES = [1, 2, 3, 4, 5, 7, 10, 11, 13, 9, 14, 22];
+const GOALKEEPER_STATUSES = [1, 2, 15, 16, 17, 18, 20, 10, 11, 13, 21, 14, 22];
+
 /**
- * The squad status of a fixture contract: `drawn` (1 to 5), but the first-choice goalkeeper (15) for a few keepers,
- * surplus to requirements (22) or a fringe player (7) for a few others.
+ * The squad status of a fixture contract: `drawn` (1 to 5), which for a goalkeeper is the first five of his, or
+ * surplus to requirements (22) or a fringe player (7) for a few.
  */
 const squadStatusOf = (uid: number, drawn: number) =>
-  isKeeper(uid) && uid % 2 === 0 ? 15 : uid % 19 === 0 ? 22 : uid % 23 === 0 ? 7 : drawn;
+  uid % 19 === 0 ? 22 : isKeeper(uid) ? GOALKEEPER_STATUSES[drawn - 1] : uid % 23 === 0 ? 7 : drawn;
 
 /** How well a fixture player plays each position (1–20): one natural position, a few that come close, the rest low. */
 function positionRatings(next: () => number, keeper: boolean): Record<string, number> {
@@ -1395,11 +1399,18 @@ function fieldTable(entity: EditEntity): EditField[] {
     min: number,
     max: number,
     scale: EditField["scale"] = "plain",
-  ): EditField => ({ key, entity, kind, scale, min, max, blank: null, choices: null, mass: true });
+  ): EditField => ({
+    key, entity, kind, scale, min, max, blank: null, choices: null, goalkeeperChoices: null, mass: true,
+  });
   // A player's squad number (255: none), squad status and listing are changed one player at a time.
   const playerContract: EditField[] = [
     { ...field("contract.squad_number", "u8", 1, 99), blank: 255, mass: false },
-    { ...field("contract.squad_status", "u8", 1, 40), choices: [1, 2, 3, 4, 5], mass: false },
+    {
+      ...field("contract.squad_status", "u8", 1, 40),
+      choices: OUTFIELD_STATUSES,
+      goalkeeperChoices: GOALKEEPER_STATUSES,
+      mass: false,
+    },
     { ...field("contract.transfer_listed", "flag", 0, 1), mass: false },
     { ...field("contract.loan_listed", "flag", 0, 1), mass: false },
     field("contract.loyalty_bonus", "i32", 0, 10_000_000),
@@ -1789,6 +1800,10 @@ function planTemplate(name: string, uid: number): TemplatePlan {
       }
       if (old === undefined) {
         return { field, old: null, new: value, error: failure("edit.noRecord", `No record for ${field}`, { field }) };
+      }
+      const refusal = choiceRefusal(known, uid, value);
+      if (refusal !== null) {
+        return { field, old: null, new: value, error: refusal };
       }
       return { field, old, new: value };
     }),
@@ -2180,6 +2195,27 @@ function writeValue(entity: EditEntity, uid: number, key: string, value: number)
   written.set(slot, { ...written.get(slot), [key]: value });
 }
 
+/**
+ * Why `value`, a code from the list of `field`, is not one for `uid`, as the real command says it: not on the list, or
+ * a goalkeeper's squad status for an outfield player, or the other way round. Null when it is.
+ */
+function choiceRefusal(field: EditField, uid: number, value: number): Failure | null {
+  const params = { field: field.key, value };
+  if (field.choices === null) {
+    return null;
+  }
+  if (![...field.choices, ...(field.goalkeeperChoices ?? [])].includes(value)) {
+    return failure("edit.notAChoice", `${value} is not one of the values ${field.key} takes`, params);
+  }
+  const goalkeeper = field.goalkeeperChoices !== null && currentValues("player", uid)["position.gk"] >= PLAYABLE_RATING;
+  if (field.goalkeeperChoices === null || (goalkeeper ? field.goalkeeperChoices : field.choices).includes(value)) {
+    return null;
+  }
+  return goalkeeper
+    ? failure("edit.outfieldOnly", `only outfield players can have ${field.key} ${value}`, params)
+    : failure("edit.goalkeepersOnly", `only goalkeepers can have ${field.key} ${value}`, params);
+}
+
 /** `apply_edits`: every edit is checked and written on its own, like the real command, with the same messages. */
 function applyEdits(entity: EditEntity, uid: number, edits: FieldEdit[]): ApplyReport {
   if (entity === "competition") {
@@ -2208,6 +2244,11 @@ function applyEdits(entity: EditEntity, uid: number, edits: FieldEdit[]): ApplyR
     if (field.kind === "date" && dateFromNumber(edit.value) === null) {
       const message = `${edit.value} is not a date for ${field.key}`;
       report.failed.push({ ...edit, error: failure("edit.notADate", message, { field: field.key, value: edit.value }) });
+      continue;
+    }
+    const refusal = choiceRefusal(field, uid, edit.value);
+    if (refusal !== null) {
+      report.failed.push({ ...edit, error: refusal });
       continue;
     }
     // Like the real command, a loan ends on a day the game is yet to finish: today or later.

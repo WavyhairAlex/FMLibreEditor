@@ -42,24 +42,26 @@ const nouns: Record<Entity, { one: string; many: string }> = {
 const entityCount = (entity: Entity, count: number) =>
   `${format(count)} ${count === 1 ? nouns[entity].one : nouns[entity].many}`;
 
+/** Squad statuses, by the codes contracts hold them as (see `en.ts`); named as the game's Spanish text names them. */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
   1: "Jugador estrella",
   2: "Jugador importante",
   3: "Titular habitual",
-  4: "Jugador de rotación",
-  5: "Revulsivo",
-  7: "Jugador secundario",
-  9: "Suplente de emergencia",
-  10: "Promesa a punto de despuntar",
+  4: "Jugador de plantilla",
+  5: "Revulsivo desde el banquillo",
+  7: "Jugador sobrante",
+  9: "Recambio de emergencia",
+  10: "Promesa importante",
   11: "Promesa de futuro",
   13: "Joven",
-  14: "Habitual del filial",
-  15: "Portero titular",
+  14: "Habitual en el filial",
+  15: "Primer portero",
   16: "Portero de copa",
-  17: "Portero de copa nacional",
-  20: "Portero suplente",
-  21: "Portero suplente de emergencia",
-  22: "Prescindible",
+  17: "Portero de copas nacionales",
+  18: "Portero de competiciones continentales",
+  20: "Recambio",
+  21: "Recambio de emergencia",
+  22: "No cumple sus expectativas",
 };
 
 /** The kinds of contract (see `en.ts`). */
@@ -274,6 +276,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} no es un valor válido para ${field(p.field)}: admite de ${p.min} a ${p.max}.`,
   "edit.notADate": (p) => `${p.value} no es una fecha válida para ${field(p.field)}.`,
   "edit.notAChoice": (p) => `${p.value} no es uno de los valores que admite ${field(p.field)}.`,
+  "edit.goalkeepersOnly": () => "Este estatus es solo para porteros.",
+  "edit.outfieldOnly": () => "Este estatus no es para porteros.",
   "edit.taken": (p) => `El dorsal ${p.value} está ocupado: lo lleva ${p.name ?? `el jugador con UID ${p.uid}`}.`,
   "edit.unsupported": (p) => `${field(p.field)} no se puede cambiar así: ${UNSUPPORTED[p.reason] ?? p.reason}.`,
   "edit.moved": (p) => `Este ${recordNoun(p.entity)} ha cambiado de sitio en la memoria del juego; ${reload}.`,
@@ -3903,7 +3907,7 @@ export const es: Strings = {
       unhappy: () => "Descontento",
       lowMorale: () => "Moral baja",
       blocked: () => "Necesita minutos para crecer",
-      unwanted: () => "Estatus: no entra en los planes",
+      unwanted: () => "Estatus: no cumple sus expectativas",
       listed: () => "Ya está en la lista de traspasos",
     },
   },

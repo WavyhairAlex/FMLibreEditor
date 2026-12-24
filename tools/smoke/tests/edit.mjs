@@ -1,6 +1,7 @@
 // Editing a player: fields written through the app's commands, read back by the probe, and undone from the change
 // log; his city of birth set to another city of his nation and back, and refused a nation in its place; the squad
-// numbers of two players of one team, where the undo that would give both one number is refused; a national team's
+// numbers of two players of one team, where the undo that would give both one number is refused; the squad status of an
+// outfield player and of a goalkeeper, each refused one of the other's kind; a national team's
 // reputation and one of its youth teams', the youth rating and settings of its men's and women's teams, and Heal all,
 // Inspire all and Refresh all on its senior team's players, where the build has national teams; one amount of a league's
 // prize money, where the build shows it; one attribute in his cell of the Players list, applied from the bar over the
@@ -15,6 +16,7 @@ export const writes = true;
 
 const FIELDS = ["attribute.finishing", "attribute.passing", "contract.wage"];
 const NUMBER = "contract.squad_number";
+const STATUS = "contract.squad_status";
 
 export async function run({ app, report, probe }) {
   const [, club] = await topClubs(app, 2);
@@ -47,6 +49,7 @@ export async function run({ app, report, probe }) {
 
   await cityOfBirth({ app, report, probe, club });
   await squadNumbers({ app, report, probe, club });
+  await squadStatuses({ app, report, probe, club });
   await nationalReputation({ app, report, probe });
   await nationalYouthRating({ app, report, probe });
   await nationalSettings({ app, report, probe });
@@ -55,14 +58,7 @@ export async function run({ app, report, probe }) {
   await cellEdit({ app, report, probe, player });
 
   // The same through his profile.
-  await app.openTab("Players");
-  await app.setInput(`${VIS}(".search input")`, String(uid));
-  const rows = `[...document.querySelectorAll("table.grid tbody tr")].filter(${SHOWN})`;
-  await app.waitFor(`${rows}.length === 1 && ${rows}[0].textContent.includes(${JSON.stringify(player.name)})`, "his row");
-  await app.click(`${rows}[0]`, "his row");
-  const profile = `${VIS}(".profile:not(.popup)")`;
-  await app.waitFor(`${profile} && ${profile}.getAttribute("aria-busy") === "false"`, "his profile", 30000);
-  await app.click(`${profile}.querySelector("button.edit-toggle")`, "Edit");
+  const profile = await openToEdit(app, player);
   const input = `${profile}.querySelector('.edit-input[data-field="attribute.finishing"]')`;
   await app.waitFor(input, "the Finishing input");
   const shown = Number(await app.js(`${input}.value`));
@@ -83,6 +79,19 @@ export async function run({ app, report, probe }) {
   report.check("the Changes tab undoes it", back === seen["attribute.finishing"], `back to ${back}`);
   await app.openTab("Players");
   await app.press("Escape");
+}
+
+/** Opens the profile of `player` from the Players list and presses Edit; gives back what finds the profile in the page. */
+async function openToEdit(app, player) {
+  await app.openTab("Players");
+  await app.setInput(`${VIS}(".search input")`, String(player.uid));
+  const rows = `[...document.querySelectorAll("table.grid tbody tr")].filter(${SHOWN})`;
+  await app.waitFor(`${rows}.length === 1 && ${rows}[0].textContent.includes(${JSON.stringify(player.name)})`, "his row");
+  await app.click(`${rows}[0]`, "his row");
+  const profile = `${VIS}(".profile:not(.popup)")`;
+  await app.waitFor(`${profile} && ${profile}.getAttribute("aria-busy") === "false"`, "his profile", 30000);
+  await app.click(`${profile}.querySelector("button.edit-toggle")`, "Edit");
+  return profile;
 }
 
 /** Where the players' list keeps the layout of its columns (see columns.tsx in the app). */
@@ -297,6 +306,64 @@ async function squadNumbers({ app, report, probe, club }) {
     JSON.stringify([undoneGiven.error, undoneGone.error]),
   );
   report.check("the probe reads both numbers as they were", read(first) === was && read(second) === took, numbersNow());
+}
+
+/**
+ * The squad status of the best outfield player of `club` and of its best goalkeeper (#422): each is refused one only the
+ * other's kind has, with nothing written, and given one only his has, which the probe reads back and Undo takes away.
+ * In the Edit mode of his profile the menu offers the statuses of his kind, by their names.
+ */
+async function squadStatuses({ app, report, probe, club }) {
+  const status = (await app.must("edit_fields", { entity: "player" })).find((field) => field.key === STATUS);
+  const players = await clubPlayers(app, club);
+  const inGoal = (player) => player.positions.includes("gk");
+  const kinds = [
+    { kind: "outfield player", player: players.find((p) => !inGoal(p)), own: status.choices, others: status.goalkeeperChoices, code: "edit.goalkeepersOnly" },
+    { kind: "goalkeeper", player: players.find(inGoal), own: status.goalkeeperChoices, others: status.choices, code: "edit.outfieldOnly" },
+  ];
+  for (const { kind, player, own, others, code } of kinds) {
+    if (player === undefined) {
+      report.skip(`the squad status of a ${kind}`, `${club.name} has none`);
+      continue;
+    }
+    const read = () => probe.get("player", player.uid, [STATUS])[STATUS];
+    const edit = (value) =>
+      app.must("apply_edits", { entity: "player", uid: player.uid, edits: [{ field: STATUS, value }] });
+    const was = read();
+    const wrong = others.find((value) => !own.includes(value));
+    const right = own.find((value) => !others.includes(value) && value !== was);
+    report.note(`squad status: ${player.name} (${player.uid}), ${kind}: ${was}, refused ${wrong}, then ${right}`);
+
+    const refused = await edit(wrong);
+    report.check(
+      `refuses the ${kind} a status of the other kind, and writes nothing`,
+      refused.applied.length === 0 && refused.failed[0]?.error.code === code && read() === was,
+      JSON.stringify(refused),
+    );
+    const given = await edit(right);
+    report.check(
+      `gives the ${kind} a status of his kind, which the probe reads`,
+      given.applied.length === 1 && read() === right,
+      `${read()} ${JSON.stringify(given.failed)}`,
+    );
+    if (given.applied.length === 1) {
+      const undone = await app.invoke("undo_change", { id: given.applied[0].id });
+      report.check(`undoes the ${kind}'s status`, undone.ok && read() === was, `${read()} ${JSON.stringify(undone.error)}`);
+    }
+
+    const profile = await openToEdit(app, player);
+    const menu = `${profile}.querySelector('select[data-field="${STATUS}"]')`;
+    await app.waitFor(menu, "the squad status menu");
+    const offered = await app.js(`[...${menu}.options].map((option) => [Number(option.value), option.textContent])`);
+    // A status the game gave him that is not of his kind is offered first, so that it can be put back.
+    const expected = own.includes(was) ? own : [was, ...own];
+    report.check(
+      `the menu in the ${kind}'s profile offers the statuses of his kind by name`,
+      offered.map(([value]) => value).join() === expected.join() && offered.every(([, name]) => /[A-Za-z]/.test(name)),
+      JSON.stringify(offered),
+    );
+    await app.click(`${profile}.querySelector("button.edit-toggle")`, "Edit again");
+  }
 }
 
 /**

@@ -45,24 +45,26 @@ const nouns: Record<Entity, { plain: string; of: string; in: string }> = {
 /** "237 oyuncu", "1 personel", "12 kulüp". */
 const entityCount = (entity: Entity, count: number) => `${format(count)} ${nouns[entity].plain}`;
 
+/** Squad statuses, by the codes contracts hold them as (see `en.ts`); named as the game's Turkish text names them. */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
   1: "Yıldız oyuncu",
   2: "Önemli oyuncu",
-  3: "Düzenli ilk 11 oyuncusu",
+  3: "İlk 11 oyuncusu",
   4: "Rotasyon oyuncusu",
-  5: "Etkili yedek",
-  7: "Kenarda kalan oyuncu",
-  9: "Acil durum yedeği",
-  10: "A takıma yükselmeye yakın genç",
-  11: "Geleceğin yeteneği",
+  5: "Hamle oyuncusu",
+  7: "Yedek oyuncu",
+  9: "Joker yedek",
+  10: "Yıldız adayı",
+  11: "Gelecek vadeden oyuncu",
   13: "Genç oyuncu",
-  14: "B takımının düzenli oyuncusu",
+  14: "B takımı ilk 11 oyuncusu",
   15: "Birinci kaleci",
   16: "Kupa kalecisi",
-  17: "Yerel kupa kalecisi",
-  20: "Yedek kaleci",
-  21: "Acil durum yedek kalecisi",
-  22: "İhtiyaç fazlası",
+  17: "Yurt içi kupa kalecisi",
+  18: "Uluslararası kupa kalecisi",
+  20: "Yedek",
+  21: "Joker yedek",
+  22: "İhtiyaç yok",
 };
 
 /** The kinds of contract (see `en.ts`). */
@@ -152,6 +154,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${field(p.field)} için ${p.value} geçersiz: ${p.min} ile ${p.max} arasında olmalı.`,
   "edit.notADate": (p) => `${p.value}, ${field(p.field)} için geçerli bir tarih değil.`,
   "edit.notAChoice": (p) => `${p.value}, ${field(p.field)} için seçilebilecek değerlerden biri değil.`,
+  "edit.goalkeepersOnly": () => "Bu forma süresi yalnızca kaleciler için.",
+  "edit.outfieldOnly": () => "Bu forma süresi kaleciler için değil.",
   "edit.taken": (p) => `${p.value} numaralı formayı takımda ${p.name ?? `${p.uid} kimlikli oyuncu`} giyiyor.`,
   "edit.unsupported": (p) => `${field(p.field)} bu şekilde değiştirilemez: ${UNSUPPORTED[p.reason] ?? p.reason}.`,
   "edit.moved": (p) => `Bu ${recordNoun(p.entity)} oyunun belleğinde yer değiştirmiş; ${reload}.`,
@@ -3829,7 +3833,7 @@ export const tr: Strings = {
       unhappy: () => "Mutsuz",
       lowMorale: () => "Morali düşük",
       blocked: () => "Gelişmek için forma şansı lazım",
-      unwanted: () => "Forma süresi: ihtiyaç fazlası",
+      unwanted: () => "Forma süresi: ihtiyaç yok",
       listed: () => "Zaten transfer listesinde",
     },
   },

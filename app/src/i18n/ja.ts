@@ -40,25 +40,26 @@ const nouns: Record<Entity, string> = { player: "選手", staff: "スタッフ",
 const entityCount = (entity: Entity | ExportEntity, count: number) =>
   entity === "club" ? `${format(count)}クラブ` : `${nouns[entity]}${format(count)}人`;
 
-/** Squad statuses, by the codes contracts hold them as (see `en.ts`). */
+/** Squad statuses, by the codes contracts hold them as (see `en.ts`); named as the game's Japanese text names them. */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
   1: "スター選手",
   2: "重要な選手",
-  3: "レギュラー",
-  4: "スカッドプレーヤー",
+  3: "先発レギュラー",
+  4: "バックアッパー",
   5: "スーパーサブ",
   7: "当落線上の選手",
   9: "緊急時の控え",
-  10: "ブレイク間近の有望株",
-  11: "将来の有望株",
+  10: "トップチーム目前の有望選手",
+  11: "将来性の高い選手",
   13: "若手",
   14: "Bチームのレギュラー",
-  15: "正GK",
-  16: "カップ戦用GK",
-  17: "国内カップ戦用GK",
-  20: "控え",
-  21: "緊急時の控え（GK）",
-  22: "構想外",
+  15: "正ゴールキーパー",
+  16: "カップ戦要員ゴールキーパー",
+  17: "国内カップ戦要員ゴールキーパー",
+  18: "大陸カップ戦要員ゴールキーパー",
+  20: "バックアップ",
+  21: "緊急時の控え",
+  22: "必要戦力を越える余剰人員",
 };
 
 /** The kinds of contract, by the codes contracts hold them as (see `en.ts`). */
@@ -144,6 +145,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} は${field(p.field)}として無効な値です。${p.min}〜${p.max} の範囲で入力してください。`,
   "edit.notADate": (p) => `${p.value} は${field(p.field)}の日付として無効です。`,
   "edit.notAChoice": (p) => `${p.value} は${field(p.field)}で選べる値ではありません。`,
+  "edit.goalkeepersOnly": () => "この立場はゴールキーパー専用です。",
+  "edit.outfieldOnly": () => "この立場はゴールキーパーには設定できません。",
   "edit.taken": (p) => `背番号 ${p.value} は使用中です：${p.name ?? `UID ${p.uid} の選手`}がつけています。`,
   "edit.unsupported": (p) => `${field(p.field)}はその方法では変更できません：${UNSUPPORTED[p.reason] ?? p.reason}。`,
   "edit.moved": (p) => `この${recordNoun(p.entity)}のデータはゲームのメモリ内で移動しました。${reload}。`,
@@ -3764,7 +3767,7 @@ export const ja: Strings = {
       unhappy: () => "不満を抱えている",
       lowMorale: () => "士気が低い",
       blocked: () => "成長には出場機会が必要",
-      unwanted: () => "チーム内の立場：構想外",
+      unwanted: () => "チーム内の立場：必要戦力を越える余剰人員",
       listed: () => "すでに移籍リスト入り",
     } as Record<string, (value: string) => string>,
   },

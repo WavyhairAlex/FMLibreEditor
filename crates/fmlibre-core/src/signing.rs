@@ -28,9 +28,9 @@ use crate::players::{PLAYABLE_RATING, PlayerSummary};
 use crate::session::Session;
 use crate::transfer::{LISTED, MoveError, MovePlan, MoveTerms, NO_SQUAD_NUMBER, PLAYER_JOB, Patches};
 
-/// The squad statuses only goalkeepers have: First-Choice, Cup and Domestic Cup Goalkeeper, Backup, and Emergency Backup
-/// (see docs/recon/fm27-contracts.md).
-const GOALKEEPERS: [u8; 5] = [15, 16, 17, 20, 21];
+/// The squad statuses only goalkeepers have: First-Choice, Cup, Domestic Cup and Continental Cup Goalkeeper, Backup, and
+/// Emergency Backup (see docs/recon/fm27-contracts.md).
+const GOALKEEPERS: [u8; 6] = [15, 16, 17, 18, 20, 21];
 
 /// Those of youngsters: Breakthrough Prospect, Future Prospect and Youngster.
 const YOUNGSTERS: [u8; 3] = [10, 11, 13];

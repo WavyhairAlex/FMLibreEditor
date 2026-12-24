@@ -49,26 +49,27 @@ const entityCount: Record<Entity, (count: number) => string> = {
 const entityNouns: Record<Entity, string> = { player: "球员", staff: "职员", club: "俱乐部" };
 
 /**
- * Squad statuses, by the codes contracts hold them as; named as the game's English contract screen names them. 15, 16,
- * 17, 20 and 21 are goalkeepers' (21 is the game's "Emergency Backup" too).
+ * Squad statuses, by the codes contracts hold them as; named as the game's Simplified Chinese text names them. 15 to 18,
+ * 20 and 21 are goalkeepers' (21 is the game's "Emergency Backup" too).
  */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
-  1: "球队核心",
+  1: "明星球员",
   2: "重要球员",
   3: "常规首发",
-  4: "轮换球员",
-  5: "替补奇兵",
+  4: "有用一员",
+  5: "关键替补",
   7: "边缘球员",
-  9: "紧急替补",
-  10: "即将崭露头角的新星",
+  9: "应急替补",
+  10: "突破新星",
   11: "未来之星",
   13: "年轻球员",
-  14: "B 队常规球员",
-  15: "主力门将",
+  14: "B 队常客",
+  15: "首选门将",
   16: "杯赛门将",
   17: "国内杯赛门将",
-  20: "替补门将",
-  21: "紧急替补门将",
+  18: "洲际赛事门将",
+  20: "替补",
+  21: "应急替补",
   22: "不再需要",
 };
 
@@ -164,6 +165,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} 不是有效的${field(p.field)}；取值范围为 ${p.min}–${p.max}。`,
   "edit.notADate": (p) => `${p.value} 不是有效的${field(p.field)}日期。`,
   "edit.notAChoice": (p) => `${p.value} 不是${field(p.field)}可用的选项。`,
+  "edit.goalkeepersOnly": () => "该队内定位仅适用于门将。",
+  "edit.outfieldOnly": () => "该队内定位不适用于门将。",
   "edit.taken": (p) => `球衣号码 ${p.value} 已被占用：${p.name ?? `UID 为 ${p.uid} 的球员`} 正在穿着该号码。`,
   "edit.unsupported": (p) => `无法以这种方式修改${field(p.field)}：${UNSUPPORTED[p.reason ?? ""] ?? p.reason}。`,
   "edit.moved": (p) => `该${recordNoun(p.entity)}在游戏内存中的位置已改变；${reload}。`,
@@ -4157,7 +4160,7 @@ export const zhCN: Strings = {
       unhappy: () => "不开心",
       lowMorale: () => "士气低落",
       blocked: () => "需要出场时间来成长",
-      unwanted: () => "队内定位：冗员",
+      unwanted: () => "队内定位：不再需要",
       listed: () => "已列入转会名单",
     } as Record<string, (value: string) => string>,
   },

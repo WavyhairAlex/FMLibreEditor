@@ -12,12 +12,13 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { inputState, summarize, type InputState, type Pending, type Typed } from "./editDraft";
+import { fieldFor, inputState, summarize, type InputState, type Pending, type Typed } from "./editDraft";
 import { applyEdits, readValues } from "./editing";
 import { fieldTable } from "./fieldTables";
 import { describeError } from "./format";
 import { focusControl } from "./inputFocus";
 import { editText, fieldLabel } from "./labels";
+import { GOALKEEPER_RATING } from "./playerAttributes";
 import type { EditEntity, EditField, FieldValues, LoggedChange } from "./types";
 
 /** What the app tells the profiles about editing. */
@@ -237,7 +238,7 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
   const hold = slot?.hold;
   const reveal = slot?.reveal;
   const [stage, setStage] = useState<Stage>("view");
-  const [fields, setFields] = useState<EditField[]>([]);
+  const [table, setTable] = useState<EditField[]>([]);
   // The values the game had when editing began or when the changes were last written, as stored.
   const [start, setStart] = useState<FieldValues>({});
   const [typed, setTyped] = useState<Typed>({});
@@ -269,6 +270,10 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
   }, []);
 
   const editing = stage === "edit";
+  // Whether he is a goalkeeper, whose squad statuses are not an outfield player's: by his rating in goal as it is typed,
+  // which Apply writes first.
+  const goalkeeper = Number(typed["position.gk"] ?? start["position.gk"]) >= GOALKEEPER_RATING;
+  const fields = useMemo(() => table.map((field) => fieldFor(field, goalkeeper)), [table, goalkeeper]);
   const byKey = useMemo(() => new Map(fields.map((field) => [field.key, field] as const)), [fields]);
   const { changes, invalid } = useMemo(() => summarize(fields, start, typed), [fields, start, typed]);
 
@@ -341,11 +346,11 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
     setStage("loading");
     setReport(null);
     try {
-      const [table, values] = await Promise.all([fieldTable(entity), readValues(entity, uid)]);
+      const [read, values] = await Promise.all([fieldTable(entity), readValues(entity, uid)]);
       if (!alive.current) {
         return;
       }
-      setFields(table);
+      setTable(read);
       setStart(values);
       setTyped({});
       setRefused({});

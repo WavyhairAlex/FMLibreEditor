@@ -67,24 +67,25 @@ const entityGenitive = (entity: Entity, count: number) =>
 /** What each list holds, in the genitive plural. */
 const entityNouns: Record<Entity, string> = { player: "игроков", staff: "сотрудников", club: "клубов" };
 
-/** Squad statuses, by the codes contracts hold them as (see `en.ts`). */
+/** Squad statuses, by the codes contracts hold them as (see `en.ts`); named as the game's Russian text names them. */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
-  1: "Звезда команды",
+  1: "Звёздный игрок",
   2: "Важный игрок",
-  3: "Игрок основы",
-  4: "Игрок ротации",
-  5: "Игрок для замен",
-  7: "Запасной игрок",
-  9: "Глубокий резерв",
-  10: "Готов к прорыву",
+  3: "Игрок старта",
+  4: "Игрок основы",
+  5: "Игрок замены",
+  7: "Игрок запаса",
+  9: "Игрок резерва",
+  10: "Очень перспективный игрок",
   11: "Перспективный игрок",
   13: "Молодой игрок",
-  14: "Игрок второй команды",
+  14: "Основа второй команды",
   15: "Основной вратарь",
-  16: "Вратарь на кубки",
-  17: "Вратарь на национальный кубок",
-  20: "Запасной",
-  21: "Глубокий резерв (вратарь)",
+  16: "Кубковый вратарь",
+  17: "Вратарь национальных кубков",
+  18: "Вратарь континентальных кубков",
+  20: "Резерв",
+  21: "Игрок резерва",
   22: "Не нужен клубу",
 };
 
@@ -180,6 +181,8 @@ const errors: ErrorTexts = {
   "edit.outOfRange": (p) => `${p.value} — недопустимое значение для поля «${field(p.field)}»: допустимо от ${p.min} до ${p.max}.`,
   "edit.notADate": (p) => `${p.value} — это не дата для поля «${field(p.field)}».`,
   "edit.notAChoice": (p) => `${p.value} не входит в число значений поля «${field(p.field)}».`,
+  "edit.goalkeepersOnly": () => "Этот статус только для вратарей.",
+  "edit.outfieldOnly": () => "Этот статус не для вратарей.",
   "edit.taken": (p) => `Номер ${p.value} занят: его носит ${p.name ?? `игрок с UID ${p.uid}`}.`,
   "edit.unsupported": (p) =>
     `Поле «${field(p.field)}» нельзя изменить таким образом: ${UNSUPPORTED[p.reason] ?? p.reason}.`,
@@ -3774,7 +3777,7 @@ export const ru: Strings = {
       freeAgent: () => "Свободный агент",
       expiring: (value) => `Контракт истекает через ${value} дн.`,
       releaseClause: (value) => `Отступные ${value}`,
-      fringe: () => "Не игрок основы в своём клубе",
+      fringe: () => "Не играет регулярно в своём клубе",
       keyPlayer: () => "Ключевой игрок своего клуба",
       unwanted: () => "Не нужен своему клубу",
       overBudget: (value) => `На ${value} больше вашего бюджета`,

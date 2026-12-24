@@ -70,8 +70,10 @@ export function EditInput({ field, inFact = false }: { field: string; inFact?: b
 
   if (spec.choices !== null) {
     // A code the game holds that the field does not offer stays on the list as the current one, so that a code picked
-    // instead can be put back.
-    const codes = spec.choices.includes(was) ? spec.choices : [was, ...spec.choices];
+    // instead can be put back. So does one picked before the choices became a goalkeeper's or an outfield player's.
+    const offered = spec.choices;
+    const others = [...new Set([was, Number(text)])].filter((code) => !offered.includes(code));
+    const codes = [...others, ...offered];
     return (
       <select
         className={`edit-input${outline}`}

@@ -57,7 +57,10 @@ const entityDative = (entity: Entity, count: number) =>
 /** "1 Verein", "12 Vereine". */
 const clubCount = (count: number) => entityCount("club", count);
 
-/** Squad statuses, by the codes contracts hold them as (see `en.ts`); named as the game's German text names them. */
+/**
+ * Squad statuses, by the codes contracts hold them as (see `en.ts`); named as the game's German text names them (22
+ * without the ending it has there: "Nicht benötigten Spieler").
+ */
 const SQUAD_STATUSES: Partial<Record<number, string>> = {
   1: "Starspieler",
   2: "Schlüsselspieler",
@@ -73,8 +76,9 @@ const SQUAD_STATUSES: Partial<Record<number, string>> = {
   15: "Stammtorhüter",
   16: "Pokaltorhüter",
   17: "Pokaltorhüter (nationaler Pokal)",
+  18: "Pokaltorhüter (int. Wettbewerb)",
   20: "Ersatztorhüter",
-  21: "Notnagel (Torhüter)",
+  21: "Notnagel",
   22: "Nicht benötigt",
 };
 
@@ -301,6 +305,8 @@ const errors: ErrorTexts = {
     `${p.value} ist kein gültiger Wert für ${field(p.field)}: Erlaubt sind ${p.min} bis ${p.max}.`,
   "edit.notADate": (p) => `${p.value} ist kein gültiges Datum für ${field(p.field)}.`,
   "edit.notAChoice": (p) => `${p.value} gehört nicht zu den Werten, die ${field(p.field)} annimmt.`,
+  "edit.goalkeepersOnly": () => "Diesen Teamstatus gibt es nur für Torhüter.",
+  "edit.outfieldOnly": () => "Diesen Teamstatus gibt es für Torhüter nicht.",
   "edit.taken": (p) =>
     `Die Rückennummer ${p.value} ist bereits vergeben: ${p.name ?? `Der Spieler mit der UID ${p.uid}`} trägt sie.`,
   "edit.unsupported": (p) => `${field(p.field)} lässt sich so nicht ändern: ${UNSUPPORTED[p.reason] ?? p.reason}.`,

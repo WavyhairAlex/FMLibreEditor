@@ -389,7 +389,7 @@ function TemplateDialog({ template, entity, uid, name, onDeleted, onClose }: Tem
               {text.working}
             </p>
           )}
-          {plan !== null && writable === 0 && !applied && (
+          {plan !== null && writable === 0 && plan.rows.every((row) => !row.error) && !applied && (
             <p className="mass-summary" role="status">
               {text.templateNothing}
             </p>
