@@ -4234,6 +4234,32 @@ export const fr: Strings = {
     link: "Nouveautés",
     command: "Nouveautés de cette version",
     versions: {
+      "0.6.2": [
+        {
+          title: "Recrutement.",
+          text: "Un plan de transfert montre ce qu'une recrue change à votre meilleur onze, à vos budgets et aux limites de votre effectif avant de la faire venir. Il y a aussi un deuxième onze, les jeunes pépites avec leurs chances d'atteindre leur potentiel, ce qu'un joueur peut devenir dans les années à venir, et des listes de suivi qui vous disent ce qui a changé.",
+        },
+        {
+          title: "Modifier plus vite.",
+          text: "Cliquez sur une valeur dans un profil pour la changer\u00a0; un clic sélectionne tout le nombre. Dans un effectif, le niveau, l'énergie, la forme physique, la fatigue et le moral se modifient dans leur cellule. Le nom d'un club dans un profil ouvre le club.",
+        },
+        {
+          title: "Statut effectif.",
+          text: "Le menu propose tous les statuts que donne le jeu, avec une liste propre aux gardiens.",
+        },
+        {
+          title: "Mon club.",
+          text: "Staff liste tous ceux qui travaillent dans votre club, Exporter écrit ses joueurs dans un fichier, et le menu de la ligne d'un joueur retire son mécontentement.",
+        },
+        {
+          title: "Autres nouveautés.",
+          text: "Des salaires par semaine, par mois ou par an, au choix dans les paramètres, et une apparence plus calme\u00a0: moins de boutons en vue et des clubs à leurs propres couleurs.",
+        },
+        {
+          title: "Corrections.",
+          text: "Un transfert préparé dans les premiers jours d'une nouvelle carrière a bien lieu, et un joueur qui a besoin d'un permis de travail le reçoit avec le transfert. Les vérifications de la cohésion dans une nouvelle carrière, de la tactique dans une longue et du staff dans les années 2040 n'échouent plus.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",

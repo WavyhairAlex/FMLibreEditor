@@ -68,16 +68,33 @@ and European Portuguese, Russian and Simplified Chinese. The app updates itself 
 Everything it does: [docs/FEATURES.md](docs/FEATURES.md). The game shows a change once you
 press **Continue** in FM.
 
+## Screenshots
+
+**Every player, with a profile beside the list**
+
+![The player list and a player's profile](docs/images/players.png)
+
+**Editing: changes wait, highlighted, until you apply them**
+
 ![Editing a player: changes wait, highlighted, until you apply them](docs/images/edit.png)
+
+**The transfer planner: what a signing would do, before it is made**
+
+![The transfer planner: a candidate on the pitch of the best XI, with his cost and the budgets](docs/images/scouting.png)
+
+| Wonderkids, with the chance of reaching their potential | What a player may become |
+| --- | --- |
+| ![Wonderkids and their chance of reaching their potential](docs/images/wonderkids.png) | ![A player's Development tab: his ability in one to five years](docs/images/development.png) |
+| **A squad's values, edited in their cells** | **A club, with its finances and facilities** |
+| ![A squad with changed values waiting to be applied](docs/images/squad.png) | ![A club's profile](docs/images/club.png) |
 
 ## Where it works
 
 | System | FM27 from | |
 | --- | --- | --- |
-| Windows 10 or 11 | Xbox / Game Pass | Checked before every release |
-| Windows 10 or 11 | Steam | Checked before every release |
+| Windows 10 or 11 | Xbox / Game Pass | Supported |
+| Windows 10 or 11 | Steam | Supported |
 | macOS, Apple silicon | Steam | Supported |
-| macOS, Intel | Steam | Players, staff and clubs |
 
 After an update of FM27 the app opens read-only until a release knows the new version, which
 usually takes a few days. Which versions of the game it knows, and the features that wait on

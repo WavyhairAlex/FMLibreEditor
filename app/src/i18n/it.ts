@@ -4145,6 +4145,32 @@ export const it: Strings = {
     link: "Novità",
     command: "Novità di questa versione",
     versions: {
+      "0.6.2": [
+        {
+          title: "Osservatori.",
+          text: "Un piano acquisti mostra che cosa cambia un acquisto nei tuoi migliori 11, nei tuoi budget e nei limiti della rosa prima di farlo. Ci sono anche un secondo undici, i wonderkid con la probabilità di raggiungere il loro potenziale, che cosa può diventare un giocatore negli anni a venire e liste di osservazione che ti dicono che cosa è cambiato.",
+        },
+        {
+          title: "Modifiche più rapide.",
+          text: "Fai clic su un valore in un profilo per cambiarlo; un clic seleziona tutto il numero. In una rosa, abilità, energia, forma partita, stanchezza e morale si modificano nella loro cella. Il nome di una società in un profilo apre la società.",
+        },
+        {
+          title: "Stato in rosa.",
+          text: "Il menu ha tutti quelli che dà il gioco, con un elenco a parte per i portieri.",
+        },
+        {
+          title: "La mia società.",
+          text: "Staff elenca tutti quelli che lavorano nella tua società, Esporta scrive i suoi giocatori in un file e il menu nella riga di un giocatore ne rimuove lo scontento.",
+        },
+        {
+          title: "Altre novità.",
+          text: "Stipendi a settimana, al mese o all'anno, da scegliere nelle impostazioni, e un aspetto più sobrio: meno pulsanti in vista e le società con i loro colori.",
+        },
+        {
+          title: "Correzioni.",
+          text: "Un trasferimento organizzato nei primi giorni di una nuova carriera va a buon fine, e un giocatore che ha bisogno del permesso di lavoro lo riceve con il trasferimento. I controlli dell'affiatamento in una nuova carriera, della tattica in una lunga e dello staff negli anni 2040 non falliscono più.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",

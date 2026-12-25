@@ -137,9 +137,11 @@ async function transfer(app, report, squad, own) {
   };
   const plan = await timed("transfer_plan", {});
   const { places, transferBudget, wageRoom } = plan.answer;
+  // The planner counts the injured and the banned: a signing outlasts them.
+  const everyone = await app.must("squad_plan", { withUnavailable: true });
   report.check(
-    "the planner starts from the best XI",
-    places.length === 11 && places.every(({ pick }, i) => (pick?.uid ?? null) === (squad.places[i].first?.uid ?? null)),
+    "the planner starts from the best XI, the injured and the banned among them",
+    places.length === 11 && places.every(({ pick }, i) => (pick?.uid ?? null) === (everyone.places[i].first?.uid ?? null)),
     places.map(({ pick }) => pick?.name ?? "-").join(", "),
   );
   const rules = await timed("read_squad_limits", {});

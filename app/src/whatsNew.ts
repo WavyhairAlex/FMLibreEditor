@@ -31,6 +31,7 @@ const MOST_VERSIONS = 3;
 
 /** The people each version thanks, by their names on GitHub. */
 const THANKS: Record<string, string[]> = {
+  "0.6.2": ["tormarod", "JackZhang1988", "pdalu"],
   "0.6.1": ["tormarod"],
   "0.6.0": ["allababbot", "RootTourist", "pdalu", "keyboard1011-dev"],
   "0.5.7": ["RootTourist", "pdalu", "allababbot", "Kerfire", "w44643233"],

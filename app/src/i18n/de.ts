@@ -4201,6 +4201,32 @@ export const de: Strings = {
     link: "Neuigkeiten",
     command: "Neu in dieser Version",
     versions: {
+      "0.6.2": [
+        {
+          title: "Scouting.",
+          text: "Ein Transferplaner zeigt vor einer Verpflichtung, was sie für Ihre beste Elf, Ihre Budgets und die Grenzen Ihres Kaders bedeutet. Dazu kommen eine zweite Elf, Wunderkinder mit der Chance, ihr Potenzial zu erreichen, ein Ausblick, was aus einem Spieler in den nächsten Jahren werden kann, und Beobachtungslisten, die Ihnen sagen, was sich geändert hat.",
+        },
+        {
+          title: "Schneller bearbeiten.",
+          text: "Klicken Sie in einem Profil auf einen Wert, um ihn zu ändern; ein Klick markiert die ganze Zahl. In einem Kader werden Fähigkeit, Energie, Spielpraxis, Erschöpfung und Moral direkt in ihrer Zelle bearbeitet. Der Name eines Vereins in einem Profil öffnet den Verein.",
+        },
+        {
+          title: "Teamstatus.",
+          text: "Das Menü enthält jeden Status, den das Spiel vergibt, mit einer eigenen Liste für Torhüter.",
+        },
+        {
+          title: "Mein Verein.",
+          text: "„Mitarbeiter“ zeigt alle, die für Ihren Verein arbeiten, „Exportieren“ schreibt seine Spieler in eine Datei, und das Menü in der Zeile eines Spielers entfernt seine Unzufriedenheit.",
+        },
+        {
+          title: "Außerdem neu.",
+          text: "Gehälter pro Woche, Monat oder Jahr, wählbar in den Einstellungen, und ein ruhigeres Aussehen: weniger Schaltflächen im Blick und Vereine in ihren eigenen Farben.",
+        },
+        {
+          title: "Korrekturen.",
+          text: "Ein in den ersten Tagen einer neuen Karriere vereinbarter Transfer kommt zustande, und ein Spieler, der eine Arbeitserlaubnis braucht, erhält sie mit dem Wechsel. Die Prüfungen des Teambuildings in einer neuen Karriere, der Taktik in einer langen und der Mitarbeiter in den 2040er-Jahren schlagen nicht mehr fehl.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",

@@ -4764,6 +4764,32 @@ export const en = {
      * the dialog shows it in English. A release adds its version here (see docs/DEVELOPING.md).
      */
     versions: {
+      "0.6.2": [
+        {
+          title: "Scouting.",
+          text: "A transfer planner shows what a signing does to your best XI, your budgets and your squad's limits before you make it. There are also a second XI, wonderkids with the chance of reaching their potential, what a player may become in the years ahead, and watch lists that tell you what changed.",
+        },
+        {
+          title: "Quicker editing.",
+          text: "Click a value in a profile to change it; one click selects the whole number. In a squad, ability, energy, sharpness, jadedness and morale are edited in their cells. A club's name in a profile opens the club.",
+        },
+        {
+          title: "Squad status.",
+          text: "Every playing time the game gives is in the menu, with a list of its own for goalkeepers.",
+        },
+        {
+          title: "My club.",
+          text: "Staff lists everyone who works at your club, Export writes its players to a file, and the menu of a player's row removes his unhappiness.",
+        },
+        {
+          title: "Also new.",
+          text: "Wages per week, month or year, picked in the settings, and a calmer look: fewer buttons in sight, and clubs in their own colours.",
+        },
+        {
+          title: "Fixes.",
+          text: "A transfer arranged in the first days of a new career goes through, and a player who needs a work permit gets it with the move. The checks of cohesion in a new career, of tactics in a long one and of staff in the 2040s no longer fail.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",

@@ -4044,6 +4044,32 @@ export const tr: Strings = {
     link: "Yenilikler",
     command: "Bu sürümdeki yenilikler",
     versions: {
+      "0.6.2": [
+        {
+          title: "Gözlem.",
+          text: "Transfer planı, bir oyuncuyu almadan önce onun en iyi 11'ini, bütçelerini ve kadro sınırlarını nasıl etkileyeceğini gösteriyor. İkinci bir 11, potansiyeline ulaşma ihtimaliyle geleceğin yıldızları, bir oyuncunun önündeki yıllarda neye dönüşebileceği ve neyin değiştiğini söyleyen takip listeleri de var.",
+        },
+        {
+          title: "Daha hızlı düzenleme.",
+          text: "Profilde değiştirmek istediğin değere tıklaman yeterli; tek tık sayının tamamını seçiyor. Kadroda yetenek, enerji, maç kondisyonu, yorgunluk ve moral kendi hücresinde düzenleniyor. Profildeki kulüp adı da kulübü açıyor.",
+        },
+        {
+          title: "Forma süresi.",
+          text: "Oyunun verdiği bütün forma süreleri artık menüde; kalecilerin de kendi listesi var.",
+        },
+        {
+          title: "Kulübüm.",
+          text: "Personel kulübünde çalışan herkesi listeliyor, Dışa aktar oyuncularını dosyaya yazıyor, bir oyuncunun satırındaki menü de onun mutsuzluğunu kaldırıyor.",
+        },
+        {
+          title: "Diğer yenilikler.",
+          text: "Ayarlar'dan seçilen haftalık, aylık veya yıllık maaşlar ve daha sakin bir görünüm: göz önünde daha az düğme, kendi renkleriyle kulüpler.",
+        },
+        {
+          title: "Düzeltmeler.",
+          text: "Yeni bir kariyerin ilk günlerinde ayarlanan transfer artık gerçekleşiyor, çalışma izni gereken oyuncu da iznini transferle birlikte alıyor. Yeni kariyerde uyum, uzun kariyerde taktik ve 2040'larda personel kontrolü artık takılmıyor.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",
