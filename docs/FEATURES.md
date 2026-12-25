@@ -49,8 +49,6 @@ The game shows a change once you press **Continue** in FM.
   Ctrl+Shift+T brings back the one closed last, and two can stand side by side.
 - Mark players, staff and clubs as favourites with the star in their profile. The palette
   lists the favourites and what you opened lately, and the lists can show only them.
-- **Current profile** in the top bar opens the player or member of staff whose profile is open in the
-  game: leave it open there and press the button.
 - **Ctrl+K** (**⌘K** on macOS) opens one search over players, staff, clubs and the app's
   commands. The tabs (Ctrl+1 to 7), the list's search (Ctrl+F), Edit (Ctrl+E), Apply (Ctrl+S)
   and Reload data (Ctrl+R) have shortcuts too, with ⌘ on macOS. **Keyboard shortcuts…** in the

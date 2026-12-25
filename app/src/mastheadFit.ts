@@ -1,7 +1,7 @@
-// How close the masthead's parts stand. Its tabs, the Current profile and Search buttons, the game's date, Reload and
-// the settings take more room in some languages than in others, a count on the Changes tab adds to it, and the Mac sets
-// the scripts Archivo has no letters for in a wider font, so the width of the window alone does not tell whether they
-// fit. The masthead is measured instead: it stands closer a step at a time (the classes below, see App.css) until its right side, which
+// How close the masthead's parts stand. Its tabs, the Search button, the game's date, Reload and the settings take more
+// room in some languages than in others, a count on a tab adds to it, and the Mac sets the scripts Archivo has no
+// letters for in a wider font, so the width of the window alone does not tell whether they fit. The masthead is
+// measured instead: it stands closer a step at a time (the classes below, see App.css) until its right side, which
 // ends with the settings and their languages, no longer runs past the window's edge.
 
 import { useEffect, useLayoutEffect, type RefObject } from "react";
