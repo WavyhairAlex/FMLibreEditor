@@ -4123,6 +4123,32 @@ export const es: Strings = {
     link: "Novedades",
     command: "Novedades de esta versión",
     versions: {
+      "0.6.2": [
+        {
+          title: "Ojeo.",
+          text: "Un plan de fichajes muestra qué le hace un fichaje a tu mejor once, a tus presupuestos y a los límites de tu plantilla antes de cerrarlo. También hay un segundo once, promesas con la probabilidad de alcanzar su potencial, lo que un jugador puede llegar a ser en los próximos años y listas de seguimiento que te dicen qué ha cambiado.",
+        },
+        {
+          title: "Edición más rápida.",
+          text: "Haz clic en un valor de un perfil para cambiarlo; un solo clic selecciona el número entero. En una plantilla, la habilidad, la energía, el ritmo de competición, la fatiga y la moral se editan en su celda. El nombre de un club en un perfil abre el club.",
+        },
+        {
+          title: "Estatus en la plantilla.",
+          text: "El menú tiene todos los que da el juego, con una lista propia para los porteros.",
+        },
+        {
+          title: "Mi club.",
+          text: "Personal muestra a todos los que trabajan en tu club, Exportar guarda sus jugadores en un archivo, y el menú de la fila de un jugador le quita el descontento.",
+        },
+        {
+          title: "Otras novedades.",
+          text: "Salarios por semana, mes o año, a elegir en los ajustes, y un aspecto más sereno: menos botones a la vista y los clubes con sus propios colores.",
+        },
+        {
+          title: "Correcciones.",
+          text: "Un traspaso acordado en los primeros días de una partida nueva se lleva a cabo, y el jugador que necesita permiso de trabajo lo recibe con el traspaso. Las comprobaciones de la cohesión en una partida nueva, de la táctica en una larga y del personal en los años 2040 ya no fallan.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",

@@ -3961,6 +3961,32 @@ export const id: Strings = {
     link: "Yang baru",
     command: "Yang baru di versi ini",
     versions: {
+      "0.6.2": [
+        {
+          title: "Pemanduan Bakat.",
+          text: "Rencana transfer menunjukkan pengaruh seorang rekrutan pada XI terbaik, anggaran, dan batas skuadmu sebelum kamu mendatangkannya. Ada juga XI kedua, wonderkid dengan peluang mencapai potensinya, akan jadi apa seorang pemain dalam tahun-tahun ke depan, dan daftar pantauan yang memberitahumu apa yang berubah.",
+        },
+        {
+          title: "Mengedit lebih cepat.",
+          text: "Klik sebuah nilai di profil untuk mengubahnya; satu klik memilih seluruh angkanya. Di skuad, kemampuan, energi, ketajaman bertanding, keletihan, dan moral diedit di selnya. Nama klub di profil membuka klub itu.",
+        },
+        {
+          title: "Status skuad.",
+          text: "Menunya memuat semua status yang diberikan game, dengan daftar tersendiri untuk kiper.",
+        },
+        {
+          title: "Klubku.",
+          text: "Staf menampilkan semua yang bekerja di klubmu, Ekspor menulis pemainnya ke file, dan menu di baris seorang pemain menghapus ketidakpuasannya.",
+        },
+        {
+          title: "Hal baru lainnya.",
+          text: "Gaji per minggu, bulan, atau tahun, dipilih di pengaturan, dan tampilan yang lebih tenang: lebih sedikit tombol yang terlihat dan klub dengan warnanya sendiri.",
+        },
+        {
+          title: "Perbaikan.",
+          text: "Transfer yang diatur pada hari-hari pertama karier baru kini terlaksana, dan pemain yang butuh izin kerja mendapatkannya bersama kepindahannya. Pemeriksaan kekompakan di karier baru, taktik di karier panjang, dan staf di tahun 2040-an tidak lagi gagal.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",

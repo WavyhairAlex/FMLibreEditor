@@ -4366,6 +4366,32 @@ export const ptPT: Strings = {
     link: "Novidades",
     command: "Novidades desta versão",
     versions: {
+      "0.6.2": [
+        {
+          title: "Observação.",
+          text: "Um plano de contratação mostra o que um reforço muda no seu melhor onze, nos seus orçamentos e nos limites do plantel antes de o contratar. Há também um segundo onze, prodígios com a probabilidade de atingirem o potencial, o que um jogador pode vir a ser nos próximos anos e listas de acompanhamento que lhe dizem o que mudou.",
+        },
+        {
+          title: "Edição mais rápida.",
+          text: "Clique num valor de um perfil para o alterar; um clique seleciona o número inteiro. Num plantel, a capacidade, a energia, o ritmo de jogo, o cansaço acumulado e a moral editam-se na própria célula. O nome de um clube num perfil abre o clube.",
+        },
+        {
+          title: "Estatuto no plantel.",
+          text: "O menu tem todos os que o jogo dá, com uma lista própria para os guarda-redes.",
+        },
+        {
+          title: "O meu clube.",
+          text: "Equipa técnica lista todos os que trabalham no seu clube, Exportar grava os jogadores dele num ficheiro, e o menu da linha de um jogador remove a insatisfação dele.",
+        },
+        {
+          title: "Mais novidades.",
+          text: "Salários por semana, mês ou ano, à escolha nas definições, e um aspeto mais calmo: menos botões à vista e os clubes com as suas próprias cores.",
+        },
+        {
+          title: "Correções.",
+          text: "Uma transferência agendada nos primeiros dias de uma nova carreira passa a realizar-se, e o jogador que precisa de permissão de trabalho recebe-a com a transferência. As verificações da coesão numa nova carreira, das táticas numa longa e da equipa técnica nos anos 2040 já não falham.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",

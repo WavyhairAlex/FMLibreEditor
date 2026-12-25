@@ -4371,6 +4371,32 @@ export const ptBR: Strings = {
     link: "Novidades",
     command: "Novidades desta versão",
     versions: {
+      "0.6.2": [
+        {
+          title: "Observação.",
+          text: "Um plano de contratação mostra o que um reforço muda no seu melhor XI, nos seus orçamentos e nos limites do elenco antes de você fechá-lo. Há também um segundo XI, joias da base com a chance de atingirem o potencial, o que um jogador pode se tornar nos próximos anos e listas de acompanhamento que dizem o que mudou.",
+        },
+        {
+          title: "Edição mais rápida.",
+          text: "Clique em um valor de um perfil para mudá-lo; um clique seleciona o número inteiro. Em um elenco, habilidade, energia, ritmo de jogo, cansaço acumulado e moral são editados na própria célula. O nome de um clube em um perfil abre o clube.",
+        },
+        {
+          title: "Status no elenco.",
+          text: "O menu tem todos os que o jogo dá, com uma lista própria para os goleiros.",
+        },
+        {
+          title: "Meu clube.",
+          text: "Funcionários lista todos os que trabalham no seu clube, Exportar grava os jogadores dele em um arquivo, e o menu da linha de um jogador remove a insatisfação dele.",
+        },
+        {
+          title: "Mais novidades.",
+          text: "Salários por semana, mês ou ano, à escolha nas configurações, e um visual mais calmo: menos botões à vista e os clubes com as próprias cores.",
+        },
+        {
+          title: "Correções.",
+          text: "Uma transferência agendada nos primeiros dias de uma nova carreira agora acontece, e o jogador que precisa de permissão de trabalho a recebe com a transferência. As verificações do entrosamento em uma nova carreira, das táticas em uma longa e dos funcionários nos anos 2040 não falham mais.",
+        },
+      ],
       "0.6.1": [
         {
           title: "FM 27.2.1.",
