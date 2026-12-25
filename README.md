@@ -92,10 +92,9 @@ press **Continue** in FM.
 
 | System | FM27 from | |
 | --- | --- | --- |
-| Windows 10 or 11 | Xbox / Game Pass | Checked before every release |
-| Windows 10 or 11 | Steam | Checked before every release |
+| Windows 10 or 11 | Xbox / Game Pass | Supported |
+| Windows 10 or 11 | Steam | Supported |
 | macOS, Apple silicon | Steam | Supported |
-| macOS, Intel | Steam | Players, staff and clubs |
 
 After an update of FM27 the app opens read-only until a release knows the new version, which
 usually takes a few days. Which versions of the game it knows, and the features that wait on
