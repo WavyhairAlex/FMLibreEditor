@@ -10775,13 +10775,6 @@ kbd {
   color: rgb(246 247 249 / 0.85);
 }
 
-/* Current profile: its mark, a person in a viewfinder, and its words while there is room for them. */
-.masthead .current-person {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* Reload data has a mark only where its words have no room. */
 .reload-data svg {
   display: none;
@@ -10807,14 +10800,10 @@ kbd {
   gap: 8px;
 }
 
-/* The second: everything closer still, the tabs and the date set a little smaller, and Current profile only its mark. */
+/* The second: everything closer still, and the tabs and the date set a little smaller. */
 .masthead.tighter {
   gap: 8px;
   padding: 0 8px 0 10px;
-}
-
-.masthead.tighter .current-person span {
-  display: none;
 }
 
 .masthead.tighter .tab {
@@ -10861,8 +10850,8 @@ kbd {
   padding: 4px 7px;
 }
 
-/* And last the words of Reload data, whose mark stands in for them: its title still names it. Portuguese with a count
-   on the Changes tab needs it at 960. */
+/* And last the words of Reload data, whose mark stands in for them: its title still names it. Portuguese with counts
+   on the Scouting and Changes tabs needs it at 960. */
 .masthead.wordless .reload-data {
   display: inline-flex;
   align-items: center;

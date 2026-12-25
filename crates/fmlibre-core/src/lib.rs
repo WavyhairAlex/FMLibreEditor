@@ -38,7 +38,6 @@ mod names;
 mod national;
 mod next_sale;
 mod object_pool;
-mod open_profile;
 mod outlook;
 mod own_memory;
 mod players;
@@ -135,7 +134,6 @@ pub use national::{
 };
 pub use next_sale::{ClubSaleShares, NextSale, NextSaleError, OWED, OwedClubs, PAID, SaleShare};
 pub use object_pool::ObjectPool;
-pub use open_profile::{OpenProfile, open_profile, page_history};
 pub use outlook::{
     Character, FutureProfile, FutureYear, NEAR_POTENTIAL, Outlook, Prospect, Recent, Scenario, TraitEffect, ValueModel,
     YEARS_AHEAD, YearAhead, decides_growth, future_profile, value_ahead,
