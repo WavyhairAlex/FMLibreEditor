@@ -14,6 +14,8 @@ How to install: [INSTALL.md](https://github.com/tozmoz/FMLibreEditor/blob/main/d
 Windows may say "Windows protected your PC": that is covered there. The macOS app is signed
 and notarized by Apple, so it opens without a warning.
 
+Code signing policy: see the [README](https://github.com/tozmoz/FMLibreEditor#code-signing-policy).
+
 ## What's new
 
 - (Write the changes of this release here before publishing the draft.)
