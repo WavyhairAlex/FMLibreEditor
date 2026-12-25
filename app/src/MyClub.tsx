@@ -7,14 +7,14 @@
 // the teams to a file (see `ExportDialog.tsx`). A manager with no club picks a club to follow instead, which the app
 // remembers.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { call } from "./api";
 import { updateClubAccent } from "./appearance";
 import { ClubSearch } from "./ClubSearch";
 import { ClubStaffTab } from "./ClubStaffTab";
 import { clubsByUid, nextMatch } from "./editing";
 import { SquadExport } from "./ExportDialog";
-import { describeError, formatDate, formatMoney, formatNumber, formatWage } from "./format";
+import { describeError, formatDate, formatDayAndMonth, formatMoney, formatNumber, formatWage } from "./format";
 import { shownHomeCards, useHomeCards, type HomeCard } from "./homeCards";
 import { HomeCardsDialog, homeCardTitle } from "./HomeCardsDialog";
 import { clubProfileText, homeText as text, profileText, squadText, wagePerPeriod } from "./labels";
@@ -452,11 +452,24 @@ interface Card {
   hint: string;
   /** The players it counts, which its title lists in the table; in the order it names them, unless `named` says. */
   players: SquadPlayer[];
-  value: (player: SquadPlayer) => string | null;
+  value: (player: SquadPlayer) => ReactNode;
   /** Whether what it counts is something to keep an eye on rather than something wrong. */
   mild?: boolean;
   /** The players it names, where they are not the first of `players`: those who rose and fell the most. */
   named?: SquadPlayer[];
+}
+
+/** A date beside a name: whole, or in a narrow card its day and month alone with the whole date in the hover text. */
+function CardDate({ date }: { date: FmDate | null }) {
+  const whole = formatDate(date);
+  return (
+    <>
+      <span className="home-card-whole">{whole}</span>
+      <span className="home-card-short" title={whole}>
+        {formatDayAndMonth(date)}
+      </span>
+    </>
+  );
 }
 
 /**
@@ -521,7 +534,7 @@ function cardsOf(
             (player) => player.loan !== "in" && ends(player) <= limit,
             (a, b) => ends(a) - ends(b),
           ),
-          value: (player) => formatDate(player.contractExpires),
+          value: (player) => <CardDate date={player.contractExpires} />,
           mild: true,
         };
       }

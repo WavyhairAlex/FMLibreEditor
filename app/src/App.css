@@ -11408,6 +11408,22 @@ kbd {
   }
 }
 
+/* Beside a whole date a name keeps at least 60px where the card is wider than 178px inside: the longest date, Brazilian
+   Portuguese's, takes 110px. A narrower card has the short one: the date is months away, so its year is plain. */
+.home-card-short {
+  display: none;
+}
+
+@container (max-width: 178px) {
+  .home-card-whole {
+    display: none;
+  }
+
+  .home-card-short {
+    display: inline;
+  }
+}
+
 /* What a card with nobody says, where the names of the others are. */
 .home-card-none {
   margin: 6px 0 0;

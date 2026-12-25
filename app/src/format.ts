@@ -39,6 +39,7 @@ export function formatPercent(percent: number, options?: Intl.NumberFormatOption
 
 const dates = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const daysOfYear = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
+const daysInFigures = new Intl.DateTimeFormat(intlLocale, { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 
 const utcOf = (date: FmDate) => new Date(Date.UTC(date.year, date.month - 1, date.day));
 
@@ -48,6 +49,14 @@ export function formatDate(date: FmDate | null): string {
     return "";
   }
   return dates.format(utcOf(date));
+}
+
+/**
+ * "31/12" in English, "31.12." in German, "12/31" in Japanese: the day and the month in figures, for where a whole
+ * date has no room and its year is plain; nothing for no date.
+ */
+export function formatDayAndMonth(date: FmDate | null): string {
+  return date ? daysInFigures.format(utcOf(date)) : "";
 }
 
 /**
