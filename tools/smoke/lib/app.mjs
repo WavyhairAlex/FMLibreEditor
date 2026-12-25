@@ -230,7 +230,10 @@ export class App {
         return { head: true };
       }
       const b = el.getBoundingClientRect();
-      if (b.top < 0 || b.bottom > innerHeight) el.scrollIntoView({ block: "center", inline: "nearest" });
+      // A table's head that stays in view, or the status bar, may cover it: it is brought to the middle then too.
+      const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      const covered = hit !== null && !el.contains(hit) && !hit.contains(el);
+      if (b.top < 0 || b.bottom > innerHeight || covered) el.scrollIntoView({ block: "center", inline: "nearest" });
       return { at: true };
     })()`);
     if (!found) throw new Error(`nothing there: ${what}`);
